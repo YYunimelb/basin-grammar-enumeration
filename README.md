@@ -115,7 +115,9 @@ reversals (reversal flips the sign of directed motifs).
 * Decorated words: graphene with O/H (ether O in the sheet, hanging C=O, C-H,
   C-O-H) and 1H-MoS2 (projection to Mo sites and S columns).  On 1,516 local
   O-decorated test structures the reader gives the same word as the reference
-  pilot reader in every case.
+  pilot reader in every case; on 5,975 relaxed MoS2 pores, 5,951 are identical
+  and the other 24 differ only in the sign of a directed new motif (the pilot
+  reader took that sign from the extraction order, not the walking direction).
 * SPEFS sampling uses the companion package `nanoporekit`.
 
 ## Licence
