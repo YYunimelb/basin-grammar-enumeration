@@ -12,6 +12,10 @@ rewrite at word level: the stretch of an existing *word* it replaces
 becomes (``output``).  Applying motifs to a parent word therefore generates
 reconstructed words; expanding motifs back gives the parent ("root") word.
 
+A motif may also carry an atomic *template* (local coordinates of its Base
+path and of the atoms it adds), which :mod:`poregrammar.build` pastes onto a
+rim to turn words into structures.
+
 Libraries are plain JSON (see :meth:`MotifLibrary.to_json`).
 """
 
@@ -40,6 +44,7 @@ class Motif:
     added_atoms: int = 0
     depth: int = 0                   # 0: rewrites parent letters only
     public: bool = True              # False: internal precursor, never reported
+    template: dict[str, Any] | None = field(default=None, compare=False, hash=False)  # atomic geometry, see build.py
     metadata: dict[str, Any] = field(default_factory=dict, compare=False, hash=False)
 
     @property
@@ -163,6 +168,7 @@ class MotifLibrary:
                     "output_forward": [list(t) for t in m.output_forward],
                     "output_reverse": [list(t) for t in m.output_reverse],
                     "added_atoms": m.added_atoms, "depth": m.depth, "public": m.public,
+                    **({"template": m.template} if m.template else {}),
                     **({"metadata": m.metadata} if m.metadata else {}),
                 }
                 for m in self.motifs
@@ -181,7 +187,8 @@ class MotifLibrary:
                 base_word_forward=tw(d["base_word_forward"]), base_word_reverse=tw(d["base_word_reverse"]),
                 output_forward=tw(d["output_forward"]), output_reverse=tw(d["output_reverse"]),
                 added_atoms=int(d.get("added_atoms", 0)), depth=int(d.get("depth", 0)),
-                public=bool(d.get("public", True)), metadata=dict(d.get("metadata", {})),
+                public=bool(d.get("public", True)), template=d.get("template"),
+                metadata=dict(d.get("metadata", {})),
             )
             for d in data["motifs"]
         ]

@@ -49,6 +49,23 @@ nothing new appears, gives the full language. Two caps keep it finite:
 Expanding every motif back (`MotifLibrary.expand_to_root`) recovers the unique
 parent word. As a result, different parents never generate the same word.
 
+## Building structures from words
+
+1. Expand the word to its parent word. Walk the parent rim on the lattice: an
+   atom that keeps three bonds turns the walk by +60°, one that keeps two
+   bonds turns it by −60°. Remove the atoms inside the closed walk.
+2. Find one derivation, parent → … → word, and replay it on the atoms. Each
+   motif template is fitted rigidly onto its Base atoms, which then take the
+   template positions, and the template's added atoms are inserted. A
+   palindromic Base can be read in either direction; the direction with the
+   better fit is used.
+3. Clean up (least squares, in-plane only). Intended bonds are the lattice
+   bonds plus the template bonds; they are pulled to 1.42 Å or to their
+   template length. Angles at three-bonded atoms are pulled towards 120°, and
+   non-bonded pairs are pushed beyond 1.9 Å.
+4. Read the structure back. It counts as built only if it encodes as the same
+   word.
+
 ## Learning the alphabet
 
 Sample relaxed pores (for example SPEFS starts relaxed with several
