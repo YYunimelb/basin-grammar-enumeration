@@ -1,0 +1,80 @@
+"""Material profiles: every material-specific assumption in one object.
+
+The grammar itself (pore-edge walk, cyclic words, motif rewrites, enumeration)
+never hard-codes a material.  A profile states:
+
+* which elements form the sheet and when two of them are bonded;
+* the ring size of the pristine lattice ("normal" ring);
+* which other ring sizes may appear in a reconstruction;
+* an optional "isolated ring" rule: a boundary bond whose material-side ring
+  has this size, flanked on both sides by normal rings, is read as broken;
+* how the coordination of an unreconstructed rim atom maps to a parent letter.
+
+Graphene is the reference case (:mod:`poregrammar.materials.graphene`).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Mapping
+
+
+@dataclass(frozen=True)
+class MaterialProfile:
+    name: str
+    elements: tuple[str, ...]
+    bond_cutoffs: Mapping[tuple[str, str], float]
+    normal_ring_size: int
+    reconstructed_ring_sizes: tuple[int, ...]
+    letter_by_coordination: Mapping[int | tuple[str, int], int]
+    isolated_break_ring_size: int | None = None
+    min_pore_edges: int = 5
+    forbidden_parent_letters: tuple[int, ...] = ()
+    letter_display: Mapping[int, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.name.strip():
+            raise ValueError("profile name is empty")
+        if not self.elements:
+            raise ValueError("profile needs at least one element")
+        if self.normal_ring_size < 3:
+            raise ValueError("normal ring size must be at least three")
+        if self.normal_ring_size in self.reconstructed_ring_sizes:
+            raise ValueError("the normal ring cannot also be a reconstructed ring")
+        if (
+            self.isolated_break_ring_size is not None
+            and self.isolated_break_ring_size not in self.reconstructed_ring_sizes
+        ):
+            raise ValueError("isolated break ring must be an allowed reconstructed ring")
+        if self.min_pore_edges < 3:
+            raise ValueError("min_pore_edges must be at least three")
+        clash = {int(v) for v in self.letter_by_coordination.values()} & self.allowed_ring_sizes
+        if clash:
+            raise ValueError(f"parent letters {sorted(clash)} collide with ring sizes; use other integers")
+        for (a, b), cut in self.bond_cutoffs.items():
+            if cut <= 0:
+                raise ValueError(f"bond cutoff {a}-{b} must be positive")
+
+    def cutoff(self, a: str, b: str) -> float | None:
+        return self.bond_cutoffs.get((a, b), self.bond_cutoffs.get((b, a)))
+
+    def is_bonded(self, a: str, b: str, distance: float) -> bool:
+        cut = self.cutoff(a, b)
+        return cut is not None and distance < cut
+
+    def letter(self, coordination: int, symbol: str | None = None) -> int:
+        """Parent letter of a rim atom.  Keys may be a coordination number, or
+        ``(element, coordination)`` when the element matters (e.g. hBN)."""
+        table = self.letter_by_coordination
+        if symbol is not None and (symbol, int(coordination)) in table:
+            return int(table[(symbol, int(coordination))])
+        if int(coordination) in table:
+            return int(table[int(coordination)])
+        raise ValueError(f"unsupported rim atom {symbol or ''}{coordination} for {self.name}")
+
+    def display_letter(self, letter: int) -> str:
+        return self.letter_display.get(int(letter), str(int(letter)))
+
+    @property
+    def allowed_ring_sizes(self) -> frozenset[int]:
+        return frozenset({self.normal_ring_size, *self.reconstructed_ring_sizes})
