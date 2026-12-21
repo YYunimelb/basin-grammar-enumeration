@@ -76,6 +76,15 @@ alphabet = saturation(relaxed_structures, hbn.PROFILE)     # motif rules seen, a
 A new material needs a `MaterialProfile` (see `poregrammar/profile.py` and the
 examples in `poregrammar/materials/`).
 
+Rims with extra atoms are read as decorated words (labels on the core word):
+
+```python
+from poregrammar.materials import decorated_graphene, mos2
+
+decorated_graphene.encode(atoms).word   # e.g. "1 1 S04[1:o] 1 1 2O 1 2"  (ether O, C=O)
+mos2.encode(atoms).word                 # e.g. "1M 1X2 1M 2X2 ... 2M 2Xt" (Mo sites, S columns)
+```
+
 ## Word notation
 
 | Token | Meaning |
@@ -83,6 +92,8 @@ examples in `poregrammar/materials/`).
 | `1`, `2` | rim atom with three / two bonds (graphene) |
 | `S04` | symmetric motif 4 (reads the same both ways round) |
 | `+D28`, `-D28` | directed motif 28 and its mirror image |
+| `N01`, `+N02` | a motif not in the library, registered while reading |
+| `o`, `2O`, `S04[1:o]` | labels: rim ether O; C=O on a two-bonded rim atom; O at position 1 of a motif |
 
 Words are compared in canonical form: the smallest over all rotations and
 reversals (reversal flips the sign of directed motifs).
@@ -101,6 +112,10 @@ reversals (reversal flips the sign of directed motifs).
   graphene, 514 of 517 low-energy words (V3-V15) and 199 of 200 random words
   (V <= 8) read back as the requested word before any relaxation.  Words with
   S14 are built but only read correctly after relaxation.
+* Decorated words: graphene with O/H (ether O in the sheet, hanging C=O, C-H,
+  C-O-H) and 1H-MoS2 (projection to Mo sites and S columns).  On 1,516 local
+  O-decorated test structures the reader gives the same word as the reference
+  pilot reader in every case.
 * SPEFS sampling uses the companion package `nanoporekit`.
 
 ## Licence

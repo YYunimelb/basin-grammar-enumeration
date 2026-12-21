@@ -34,7 +34,35 @@
    motif signs on reversal.
 
 The encoder abstains instead of guessing when it meets an unknown motif, a
-ring size outside the profile, or a forbidden letter.
+ring size outside the profile, or a forbidden letter. With an `OpenLibrary`
+an unknown motif is registered instead, as `N01`, `N02` ... in order of first
+appearance (unsigned if its rewrite reads the same both ways round).
+
+## Decorated rims (labels on the word)
+
+Some rims carry more than topology. `poregrammar.decorate` writes it as labels
+on the rim atoms of each token, on top of the core word:
+
+* **Hanging atoms** (`decorate.peel`): atoms of the profile's pendant elements
+  with one neighbour, removed repeatedly, become a suffix of the sheet atom
+  they hang from (`2O`; two on one host `2OO`; a chain `2O-H`). They do not
+  count towards the host's coordination.
+* **Sheet atoms of another element** keep their place in the walk; their label
+  either follows the letter (`1M`) or replaces it (`o` for a rim ether O).
+* Inside a motif, labelled rim atoms are listed by position, counting the
+  run's rim atoms in walking order: `S04[1:o]`, `S04[0:M,1:X2,2:Xt]`.
+* The decorated word is canonical under rotation and reversal (reversal
+  mirrors signs and positions). The core word is kept alongside it.
+
+A hanging atom or a labelled sheet atom away from the pore rim makes the
+structure unreadable (`decoration_off_rim`).
+
+**Projection.** A multilayer sheet is read through a planar *site* graph
+supplied by the material module. For 1H-MoS2 the sites are Mo atoms and S
+columns (`X2`, `Xt`, `Xb`: S above and below, top only, bottom only); a column
+bonded to one Mo is a terminal S, written as a suffix of that Mo. The site
+graph is a honeycomb, so the graphene walk, letters and motif names apply. The
+canonical form also minimises over flipping the sheet (`Xt` <-> `Xb`).
 
 ## Generating words
 
@@ -80,3 +108,5 @@ alphabet is complete for that sampling.
 |---|---|---|---|
 | graphene | honeycomb, C | `1`, `2` (3 or 2 bonds) | 74 motifs |
 | hBN | honeycomb, B/N | `1B`, `2B`, `1N`, `2N` | to be learned |
+| graphene + O/H (`decorated_graphene`) | honeycomb, C with ether O | `1`, `2`, `o`; suffixes `O`, `H`, `O-H` | graphene 74 + new motifs registered |
+| 1H-MoS2 (`mos2`) | projected honeycomb of Mo and S columns | `1M`, `2M`, `1X2`, `2X2`, `2Xt` ... | graphene names + new motifs registered |

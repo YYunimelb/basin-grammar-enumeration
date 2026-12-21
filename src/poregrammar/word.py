@@ -9,13 +9,16 @@ kind   meaning             example (graphene display)
 0      parent letter       ``(0, 2, 0)`` -> ``2`` (two-coordinated rim atom)
 1      symmetric motif     ``(1, 4, 0)`` -> ``S04``
 2      directed motif      ``(2, 28, 1)`` -> ``+D28``
+3      new motif           ``(3, 1, 0)`` -> ``N01``, ``(3, 2, 1)`` -> ``+N02``
 4      private precursor   ``(4, 1, 1)`` -> ``+P01`` (internal only)
 =====  ==================  ============================================
 
 A directed motif reads differently in the two walking directions, so it carries
 a sign that flips when the word is mirrored.  A symmetric motif may also carry
 a sign if its *history* is directional (graphene ``S14``); such ids are listed
-in ``signed_symmetric``.
+in ``signed_symmetric``.  A *new* motif is one met while reading structures
+that is not in the library (see :class:`poregrammar.motif.OpenLibrary`); it is
+unsigned if its rewrite reads the same both ways, otherwise signed.
 
 Two words describe the same pore if they are related by rotation or by
 reversal (with sign flip).  The canonical form is the lexicographic minimum
@@ -31,8 +34,8 @@ from typing import Iterable, Mapping, Sequence
 Token = tuple[int, int, int]
 Word = tuple[Token, ...]
 
-PARENT, SYMMETRIC, DIRECTED, PRIVATE = 0, 1, 2, 4
-_PREFIX = {SYMMETRIC: "S", DIRECTED: "D", PRIVATE: "P"}
+PARENT, SYMMETRIC, DIRECTED, NEW, PRIVATE = 0, 1, 2, 3, 4
+_PREFIX = {SYMMETRIC: "S", DIRECTED: "D", NEW: "N", PRIVATE: "P"}
 _KIND = {v: k for k, v in _PREFIX.items()}
 
 
@@ -53,6 +56,9 @@ def check_token(token: Sequence[int], *, signed_symmetric: Iterable[int] = ()) -
                 raise WordError(f"S{index:02d} needs an explicit sign")
         elif sign != 0:
             raise WordError("symmetric motifs carry no sign")
+    elif kind == NEW:
+        if sign not in (-1, 0, 1):
+            raise WordError("new motifs carry sign -1, 0 or +1")
     elif kind in (DIRECTED, PRIVATE):
         if sign not in (-1, 1):
             raise WordError("directed motifs need sign +1 or -1")
@@ -124,7 +130,7 @@ def parse(text: str, letter_parse: Mapping[str, int] | None = None, *, canonical
         if field.isdigit():
             tokens.append((PARENT, int(field), 0))
             continue
-        m = re.fullmatch(r"([+-]?)([SDP])(\d+)", field)
+        m = re.fullmatch(r"([+-]?)([SDNP])(\d+)", field)
         if not m:
             raise WordError(f"cannot parse token {field!r}")
         sign_text, prefix, index = m.groups()
