@@ -117,7 +117,8 @@ reversals (reversal flips the sign of directed motifs).
   O-decorated test structures the reader gives the same word as the reference
   pilot reader in every case; on 5,975 relaxed MoS2 pores, 5,951 are identical
   and the other 24 differ only in the sign of a directed new motif (the pilot
-  reader took that sign from the extraction order, not the walking direction).
+  reader did not record the walking direction for new motifs; a mirror-image
+  test confirms the sign given here).
 * SPEFS sampling uses the companion package `nanoporekit`.
 
 ## Licence
