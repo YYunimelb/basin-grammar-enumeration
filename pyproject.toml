@@ -24,4 +24,4 @@ bge = "basingrammar.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-basingrammar = ["materials/data/*.json"]
+basingrammar = ["materials/data/*.json", "_enum.c"]

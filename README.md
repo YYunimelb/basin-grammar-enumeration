@@ -33,6 +33,9 @@ pip install -e ".[build]"         # search, building and reading structures
 pip install -e ".[build,torch]"   # plus the sequence energy estimator
 ```
 
+Enumeration runs in C. The code is compiled once, on first use, with the
+system's `cc`; without a compiler a slower Python version gives the same words.
+
 ## Run a search
 
 In Python, with any ASE calculator:
@@ -69,14 +72,14 @@ Things to know:
   `relax(atoms) -> (relaxed_atoms, energy)`. With neither, the search stops
   after building, and the structures can be relaxed elsewhere.
 * **Estimator.** Anything with `predict(words) -> energies`. Train the built-in
-  one with `Estimator.fit(words, energies)`. No trained weights are included.
+  one with `Estimator.fit(words, energies)`; `examples/train_estimator.py` shows
+  how. No trained weights are included.
   Without an estimator every word is relaxed, which is practical only for small
   pores.
 * **Parent size.** Motifs put atoms back into the pore, so words of size V also
   come from larger parents. `max_parent_v` sets the limit (default V + 6). A
-  higher limit covers more words and takes longer to enumerate. V = 4 with the
-  default limit gives 46,783 words in about 25 s on a laptop; the enumerator is
-  plain Python, and the count climbs steeply with size.
+  higher limit covers more words. V = 4 with the default limit gives 46,783
+  words in about a second. For millions of words use `basingrammar.screen`.
 * **Basins.** Each relaxed structure is read back as a word. Structures that end
   on the same word count as one basin. Energies are compared only between
   structures of equal composition.
@@ -85,12 +88,17 @@ Things to know:
 
 | Stage | What it does | Module |
 |---|---|---|
-| Learn the alphabet | Collect the rewrite rules seen in sampled structures; check saturation | `basingrammar.learn`, `basingrammar.generate` |
-| Parent pores | Carve connected vacancies from the pristine lattice and read their rims | `basingrammar.parents` |
-| Enumerate | Apply the motifs to the parent words until nothing new appears | `basingrammar.enumerate`, `basingrammar.motif` |
-| Rank | Circular, mirror-symmetric 1D CNN on words | `basingrammar.estimator` |
-| Build | Turn a word into an unrelaxed periodic structure | `basingrammar.build` |
-| Relax and collect | Relax, read back, merge equal words into basins | `basingrammar.search`, `basingrammar.encode` |
+| Sample | SPEFS starts: grow a vacancy, scatter its rim by an edge temperature; relax with several potentials | `generate`, `sample` |
+| Learn the alphabet | Collect the rewrite rules seen in low-energy samples; check saturation | `sample`, `learn` |
+| Parent pores | Carve connected vacancies from the pristine lattice and read their rims | `parents` |
+| Enumerate | Apply the motifs to the parent words until nothing new appears | `enumerate`, `fastenum`, `motif` |
+| Rank | Circular, mirror-symmetric 1D CNN on words | `estimator` |
+| Screen | Enumerate on CPU workers, score on a GPU, keep the low words | `screen` |
+| Build | Turn a word into an unrelaxed periodic structure | `build` |
+| Relax and collect | Relax, read back, merge equal words into basins | `search`, `encode` |
+| Fine-tune MACE | Split DFT trajectories, train a relaxation and an energy model | `finetune` |
+| Analyse | Aperture, isomer free energy, stable sizes | `analysis` |
+| Compare | Basin hopping, minima hopping, GA, random search, annealing, parallel tempering | `baselines` |
 
 What changes between materials: the lattice, the rim letters, the motif
 alphabet and the energy model. `docs/framework.md` describes the grammar.
@@ -105,6 +113,49 @@ from basingrammar.search import candidates
 g.encode(read("CONTCAR")).display()                      # structure -> word
 candidates(g.PROFILE, g.load_library(), 4)               # all words of one size
 build("1 1 2 1 S06 S06 1 2", g.PROFILE, g.load_library()).atoms   # word -> structure
+```
+
+## Learn a motif alphabet
+
+```python
+from basingrammar.finetune import mace_relaxer
+from basingrammar.parents import honeycomb, pristine
+from basingrammar.sample import alphabet, make_starts, relax_starts
+
+starts = make_starts(pristine(honeycomb()), sizes=range(4, 9), per_group=50)
+samples = relax_starts(starts, {"mace-a": mace_relaxer("a.model"), "mace-b": mace_relaxer("b.model")}, out="samples")
+result = alphabet(samples, g.PROFILE, window=3.0)
+result.curve             # distinct motifs against starts per group; flat = saturated
+```
+
+Every potential relaxes the same starts. Results are written as they finish, so
+an interrupted run continues where it stopped.
+
+## Large pores
+
+```python
+from basingrammar.estimator import Estimator
+from basingrammar.parents import enumerate_parents
+from basingrammar.screen import screen
+
+if __name__ == "__main__":
+    parents = enumerate_parents(honeycomb(), g.PROFILE, 14)
+    result = screen(parents, g.load_library(), g.PROFILE, Estimator.load("estimator.pt"),
+                    effective_v=[8], window=1.0, workers=7, device="cuda")
+```
+
+To use several GPUs, give each process `part=(i, n)` and join the results with
+`merge`. Motifs the estimator was not trained on are left out and listed in
+`result.left_out`.
+
+## Compare with standard searches
+
+```python
+from basingrammar.baselines import carve_random, run, words_found
+
+starts = carve_random(pristine(honeycomb()), n_remove=6, n=100, seed=1)
+records = run("bh", starts, my_calculator, n_relax=500, chain=0, out="bh")   # also mh, ga, rs, sa, pt
+words_found(records, g.PROFILE, g.load_library())       # word -> (relaxation number, energy)
 ```
 
 ## Another material
@@ -150,7 +201,13 @@ reversals (reversal flips the sign of directed motifs).
 | Part | Check |
 |---|---|
 | Graphene reader | same word as the reference research encoder on 1,353 DFT and MACE structures |
-| Enumeration | reproduces the reference word counts for parent pores V1-V9 |
+| Enumeration | reproduces the reference word counts for parent pores V1-V9; C and Python versions agree word for word |
+| SPEFS starts | same coordinates as the reference generator for the same random seeds, C and hBN sheets |
+| Alphabet analysis | same structures, abstentions and motifs as the hBN pilot: 4,000 relaxed pores, four potentials |
+| Estimator | reproduces the reference model's energies on 8,104 words within 0.00001 eV |
+| Fine-tuning split | same assignment as the reference for 6,037 DFT trajectories |
+| Aperture, free energy | same values as the reference analysis for 1,417 DFT structures |
+| Baseline searches | same energies, step by step, as the reference scripts for all six methods |
 | Graphene builder | 514 of 517 low-energy words (V3-V15) and 199 of 200 random words (V <= 8) read back correctly before relaxation |
 | O-decorated graphene reader | same word as the pilot reader on 1,516 structures |
 | 1H-MoS2 reader | same word on 5,951 of 5,975 relaxed pores; the others differ in the sign of a directed new motif, which a mirror-image test settles in favour of this reader |
@@ -166,8 +223,7 @@ What each material supports today:
 
 Shapes whose rim passes an atom twice (an island hanging on a chain of atoms)
 are not counted as pores. Words with the motif S14 read correctly only after
-relaxation. `basingrammar.generate` (SPEFS sampling) needs the companion package
-`nanoporekit`, which is not part of this repository.
+relaxation.
 
 ## Licence
 

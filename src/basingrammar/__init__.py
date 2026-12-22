@@ -10,6 +10,12 @@ Core (material-independent):
   motif     - motifs (rim rewrites) and motif libraries
   encode    - atomic structure -> canonical word
 
+Around the search:
+  generate, sample       - SPEFS starts, relaxation with several potentials, motif alphabet
+  estimator, screen      - sequence energy model; screening of very many words
+  finetune               - MACE fine-tuning on DFT trajectories
+  analysis, baselines    - aperture and free energy; standard searches to compare with
+
 Material cases live in ``basingrammar.materials`` (graphene is the reference).
 """
 from .profile import MaterialProfile

@@ -32,6 +32,7 @@ from . import word as W
 from .build import BuildError, build
 from .encode import encode
 from .enumerate import enumerate_words
+from .fastenum import FastEnumerator, available
 from .motif import MotifLibrary
 from .parents import Lattice, enumerate_parents, honeycomb
 from .profile import MaterialProfile
@@ -102,6 +103,17 @@ def candidates(profile: MaterialProfile, library: MotifLibrary, v: int, *, latti
         raise ValueError("max_parent_v must be at least v")
     parents = enumerate_parents(lattice or _lattice(profile), profile, top)
     wanted = {p: words for p, words in parents.items() if p >= v}
+    if available():
+        fast = FastEnumerator(library, sorted({int(x) for ps in wanted.values() for w in ps for x in w}), max_motifs=max_motifs)
+        found: dict[W.Word, Candidate] = {}
+        for pv in sorted(wanted):
+            for letters in wanted[pv]:
+                parent = W.canonical(tuple((W.PARENT, int(x), 0) for x in letters))
+                block = fast(parent, pv - v)
+                for w, added in zip(fast.words(block), block.added):
+                    if pv - added == v:
+                        found.setdefault(w, Candidate(w, parent, pv, v))
+        return list(found.values())
     return [Candidate(e.word, e.parent, e.parent_v, e.effective_v)
             for e in enumerate_words(wanted, library, max_motifs=max_motifs,
                                      min_effective_v=v, effective_v=(v,))]

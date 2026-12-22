@@ -5,9 +5,13 @@ The network reads a cyclic word directly.  Convolutions wrap around the ring
 its mirror image, so the estimate is invariant under rotation and reversal by
 construction.  Any token alphabet works; nothing here is material-specific.
 
+Given a motif library, the network also sees three numbers for the whole word:
+the length of its parent rim, the atoms its motifs put back, and the area of
+the pore.  They help it extrapolate across pore sizes.
+
 Typical use::
 
-    est = Estimator.fit(words, energies, val_words, val_energies)
+    est = Estimator.fit(words, energies, val_words, val_energies, library=lib, profile=PROFILE)
     est.predict(new_words)
     est.save("model.pt"); Estimator.load("model.pt")
 
@@ -24,6 +28,7 @@ from typing import Iterator, Sequence
 import numpy as np
 
 from . import word as W
+from .fastenum import token_info, turns
 
 try:
     import torch
@@ -69,6 +74,46 @@ class Vocabulary:
         return m
 
 
+_STEP = np.array(((1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)))
+
+
+def pore_area2(turn: Sequence[int]) -> int:
+    """Twice the area inside a closed rim walk on a honeycomb (lattice units)."""
+    t = np.asarray(turn)
+    heading = np.concatenate(([0], np.cumsum(np.roll(t, -1))[:-1])) % 6
+    p = np.concatenate((np.zeros((1, 2), int), np.cumsum(_STEP[heading], axis=0)))
+    if p[-1].any():
+        raise ValueError("the parent rim of this word does not close")
+    return int((p[:-1, 0] * p[1:, 1] - p[1:, 0] * p[:-1, 1]).sum())
+
+
+def global_features(rim_length, added, area2) -> np.ndarray:
+    """The three whole-word inputs, from arrays of the raw quantities."""
+    a = np.asarray(added, float)
+    return np.stack((np.log1p(np.asarray(rim_length, float)), np.log1p(a), np.arcsinh(np.asarray(area2, float) - 3 * a)), axis=1)
+
+
+class WordGlobals:
+    """Raw whole-word quantities from a per-token table ``token -> (turns, added atoms)``."""
+
+    def __init__(self, table: dict):
+        self.table = table
+
+    @classmethod
+    def from_library(cls, library, profile) -> "WordGlobals":
+        turn = turns(profile)
+        return cls({t: (tuple(turn[x] for x in i.letters), i.added) for t, i in token_info(library, sorted(turn)).items()})
+
+    def __call__(self, words) -> np.ndarray:
+        rows = []
+        for w in words:
+            parts = [self.table[tuple(t)] for t in w]
+            rim = [x for p in parts for x in p[0]]
+            rows.append((len(rim), sum(p[1] for p in parts), pore_area2(rim)))
+        r = np.asarray(rows, float).reshape(-1, 3)
+        return global_features(r[:, 0], r[:, 1], r[:, 2])
+
+
 if nn is not None:
 
     class CircularDilatedBlock(nn.Module):
@@ -77,35 +122,33 @@ if nn is not None:
         def __init__(self, channels: int, dilation: int) -> None:
             super().__init__()
             self.dilation = dilation
-            self.spatial = nn.Conv1d(channels * 3, channels, kernel_size=1)
+            self.spatial = nn.Linear(channels * 3, channels)
             self.normalization = nn.LayerNorm(channels)
-            self.pointwise = nn.Conv1d(channels, channels, kernel_size=1)
+            self.pointwise = nn.Linear(channels, channels)
 
-        def forward(self, x):
-            d = self.dilation % x.shape[-1]
-            h = torch.cat((x.roll(d, dims=-1), x, x.roll(-d, dims=-1)), dim=1)
-            h = self.spatial(h)
-            h = self.normalization(h.transpose(1, 2)).transpose(1, 2)
-            return x + 0.5 * self.pointwise(F.silu(h))
+        def forward(self, x):                       # x: [batch, position, channel]
+            d = self.dilation % x.shape[1]
+            h = torch.cat((x.roll(d, dims=1), x, x.roll(-d, dims=1)), dim=2)
+            return x + 0.5 * self.pointwise(F.silu(self.normalization(self.spatial(h))))
 
     class CircularCNN(nn.Module):
-        def __init__(self, vocab_size: int, mirror_map, channels: int = 64) -> None:
+        def __init__(self, vocab_size: int, mirror_map, channels: int = 64, n_globals: int = 0) -> None:
             super().__init__()
             self.register_buffer("mirror_map", torch.as_tensor(mirror_map, dtype=torch.long))
             self.embedding = nn.Embedding(vocab_size + 1, channels)
             self.blocks = nn.ModuleList(CircularDilatedBlock(channels, d) for d in DILATIONS)
-            self.head = nn.Sequential(nn.Linear(channels * 3 + 1, 128), nn.SiLU(), nn.Linear(128, 1))
+            self.head = nn.Sequential(nn.Linear(channels * 3 + 1 + n_globals, 128), nn.SiLU(), nn.Linear(128, 1))
 
-        def _one(self, words):
-            x = self.embedding(words).transpose(1, 2)
+        def _one(self, words, extra):
+            x = self.embedding(words)
             for block in self.blocks:
                 x = block(x)
             n = words.shape[1]
-            pooled = torch.cat((x.sum(-1), x.mean(-1), x.amax(-1), x.new_full((len(words), 1), float(n)).log1p()), dim=1)
+            pooled = torch.cat((x.sum(1), x.mean(1), x.amax(1), x.new_full((len(words), 1), float(n)).log1p(), *extra), dim=1)
             return self.head(pooled).squeeze(-1)
 
-        def forward(self, words):
-            return 0.5 * (self._one(words) + self._one(self.mirror_map[words.flip(dims=(-1,))]))
+        def forward(self, words, *extra):
+            return 0.5 * (self._one(words, extra) + self._one(self.mirror_map[words.flip(dims=(-1,))], extra))
 
 
 def _batches(encoded: list[np.ndarray], idx: np.ndarray, size: int, rng) -> Iterator[tuple[np.ndarray, "torch.Tensor"]]:
@@ -126,18 +169,22 @@ def _batches(encoded: list[np.ndarray], idx: np.ndarray, size: int, rng) -> Iter
 
 
 class Estimator:
-    def __init__(self, vocab: Vocabulary, model, mean: float, std: float, info: dict | None = None):
+    def __init__(self, vocab: Vocabulary, model, mean: float, std: float, info: dict | None = None,
+                 word_globals: WordGlobals | None = None, center=None, scale=None):
         self.vocab, self.model, self.mean, self.std = vocab, model, mean, std
+        self.word_globals = word_globals
+        self.center, self.scale = (None if x is None else np.asarray(x, np.float32) for x in (center, scale))
         self.info = dict(info or {})
 
     @classmethod
     def fit(cls, words, energies, val_words=None, val_energies=None, *, channels: int = 64, epochs: int = 120,
             patience: int = 12, batch_size: int = 512, lr: float = 1e-3, weight_decay: float = 1e-4,
-            seed: int = 0, device: str | None = None, verbose: bool = False) -> "Estimator":
+            seed: int = 0, device: str | None = None, verbose: bool = False, library=None, profile=None) -> "Estimator":
         """Train on (word, energy) pairs.  Early stopping on validation MAE if given.
 
         Split train/validation by parent word (root) to avoid leakage between
-        a pore and its close relatives.
+        a pore and its close relatives.  Give ``library`` and ``profile`` to
+        add the whole-word inputs (honeycomb lattices).
         """
         _need_torch()
         torch.manual_seed(seed)
@@ -150,20 +197,28 @@ class Estimator:
         ys = torch.as_tensor((y - mean) / std, dtype=torch.float32)
         venc = [vocab.encode(w) for w in (val_words or [])]
         vy = np.asarray(val_energies if val_energies is not None else [], dtype=np.float64)
-        model = CircularCNN(len(vocab.tokens), vocab.mirror_map(), channels).to(dev)
+        if (library is None) != (profile is None):
+            raise ValueError("give library and profile together")
+        wg = None if library is None else WordGlobals.from_library(library, profile)
+        g = vg = center = scale = None
+        if wg is not None:
+            g, vg = wg(words), wg(val_words or [])
+            center, scale = g.mean(0), g.std(0)
+            scale[scale == 0] = 1.0
+        model = CircularCNN(len(vocab.tokens), vocab.mirror_map(), channels, 0 if wg is None else 3).to(dev)
         opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
-        est = cls(vocab, model, mean, std)
+        est = cls(vocab, model, mean, std, None, wg, center, scale)
         best = (np.inf, 0, None)
         for epoch in range(1, epochs + 1):
             model.train()
             rng = np.random.default_rng(seed + epoch)
             for b, x in _batches(enc, np.arange(len(enc)), batch_size, rng):
                 opt.zero_grad(set_to_none=True)
-                loss = F.huber_loss(model(x.to(dev)), ys[b].to(dev), delta=0.5)
+                loss = F.huber_loss(model(x.to(dev), *est._extra(g, b, dev)), ys[b].to(dev), delta=0.5)
                 loss.backward()
                 opt.step()
             if venc:
-                mae = float(np.mean(np.abs(est._predict_encoded(venc, dev) - vy)))
+                mae = float(np.mean(np.abs(est._predict_encoded(venc, vg, dev) - vy)))
                 if verbose:
                     print(f"epoch {epoch} val MAE {mae:.4f} eV")
                 if mae < best[0]:
@@ -176,29 +231,43 @@ class Estimator:
         model.cpu()
         return est
 
-    def _predict_encoded(self, enc, dev=None, batch_size: int = 4096) -> np.ndarray:
+    def _extra(self, g, index, dev):
+        """Standardised whole-word inputs of a batch, as extra model arguments."""
+        if self.word_globals is None:
+            return ()
+        z = (np.asarray(g[index], np.float32) - self.center) / self.scale
+        return (torch.from_numpy(z).to(dev),)
+
+    def _predict_encoded(self, enc, g=None, dev=None, batch_size: int = 4096) -> np.ndarray:
         dev = dev or next(self.model.parameters()).device
         self.model.eval()
         out = np.full(len(enc), np.nan)
         with torch.inference_mode():
             for b, x in _batches(enc, np.arange(len(enc)), batch_size, None):
-                out[b] = self.model(x.to(dev)).cpu().numpy() * self.std + self.mean
+                out[b] = self.model(x.to(dev), *self._extra(g, b, dev)).double().cpu().numpy() * self.std + self.mean
         return out
 
     def predict(self, words: Sequence[Sequence[W.Token]]) -> np.ndarray:
         _need_torch()
-        return self._predict_encoded([self.vocab.encode(w) for w in words])
+        g = None if self.word_globals is None else self.word_globals(words)
+        return self._predict_encoded([self.vocab.encode(w) for w in words], g)
 
     def save(self, path: str | Path) -> None:
-        torch.save({"format": "basingrammar-estimator", "version": 1, "tokens": self.vocab.tokens,
+        torch.save({"format": "basingrammar-estimator", "version": 2, "tokens": self.vocab.tokens,
                     "mean": self.mean, "std": self.std, "info": self.info,
-                    "channels": self.model.embedding.embedding_dim, "state": self.model.state_dict()}, path)
+                    "channels": self.model.embedding.embedding_dim, "state": self.model.state_dict(),
+                    "globals": None if self.word_globals is None else self.word_globals.table,
+                    "center": None if self.center is None else self.center.tolist(),
+                    "scale": None if self.scale is None else self.scale.tolist()}, path)
 
     @classmethod
     def load(cls, path: str | Path) -> "Estimator":
         _need_torch()
-        d = torch.load(path, map_location="cpu", weights_only=False)
+        d = torch.load(path, map_location="cpu", weights_only=True)
         vocab = Vocabulary([tuple(t) for t in d["tokens"]])
-        model = CircularCNN(len(vocab.tokens), vocab.mirror_map(), d["channels"])
+        if d.get("format") != "basingrammar-estimator" or d.get("version") != 2:
+            raise ValueError("not an estimator file of this version")
+        wg = None if d["globals"] is None else WordGlobals(d["globals"])
+        model = CircularCNN(len(vocab.tokens), vocab.mirror_map(), d["channels"], 0 if wg is None else 3)
         model.load_state_dict(d["state"])
-        return cls(vocab, model, d["mean"], d["std"], d["info"])
+        return cls(vocab, model, d["mean"], d["std"], d["info"], wg, d["center"], d["scale"])
