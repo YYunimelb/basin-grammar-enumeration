@@ -203,6 +203,7 @@ reversals (reversal flips the sign of directed motifs).
 | Graphene reader | same word as the reference research encoder on 1,353 DFT and MACE structures |
 | Enumeration | reproduces the reference word counts for parent pores V1-V9; C and Python versions agree word for word |
 | SPEFS starts | same coordinates as the reference generator for the same random seeds, C and hBN sheets |
+| Screening | same number of words (239,764,394) and same lowest energy as the reference GPU run |
 | Alphabet analysis | same structures, abstentions and motifs as the hBN pilot: 4,000 relaxed pores, four potentials |
 | Estimator | reproduces the reference model's energies on 8,104 words within 0.00001 eV |
 | Fine-tuning split | same assignment as the reference for 6,037 DFT trajectories |

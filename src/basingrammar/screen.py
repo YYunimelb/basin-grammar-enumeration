@@ -111,6 +111,7 @@ def screen(parents: Mapping[int, Iterable[Sequence[int]]], library: MotifLibrary
     usable = usable_motifs(library, estimator.vocab.tokens)
     res = ScreenResult(window, left_out=tuple(m.id for m in library if m.id not in usable.by_id))
     waiting: dict[int, list] = defaultdict(list)
+    n_waiting: dict[int, int] = defaultdict(int)
     kept: dict[int, list] = defaultdict(list)      # word length -> [(tokens, energy, size, parent)]
     n_kept = 0
 
@@ -155,7 +156,9 @@ def screen(parents: Mapping[int, Iterable[Sequence[int]]], library: MotifLibrary
             res.unknown += skipped
             for n, (tok, raw, v) in groups.items():
                 waiting[n].append((tok, raw, v, np.full(len(tok), number, np.int64)))
-                if sum(len(x[0]) for x in waiting[n]) >= batch_size:
+                n_waiting[n] += len(tok)
+                if n_waiting[n] >= batch_size:
+                    n_waiting[n] = 0
                     n_kept += score(n)
             if n_kept > 2_000_000:
                 n_kept = prune()
