@@ -14,13 +14,13 @@ A word is built in three steps:
    the pore.  This is not a relaxation; relax with an interatomic potential
    or DFT afterwards.
 
-The result is read back with :func:`poregrammar.encode.encode`; ``status`` is
+The result is read back with :func:`basingrammar.encode.encode`; ``status`` is
 ``"built"`` only if the structure reads as the requested word.
 
 Example::
 
-    from poregrammar.materials import graphene as g
-    from poregrammar.build import build
+    from basingrammar.materials import graphene as g
+    from basingrammar.build import build
     res = build("1 1 2 +D28 1 1 2 1 2 1 2", g.PROFILE, g.load_library())
     res.atoms.write("POSCAR")
 """

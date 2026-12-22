@@ -1,6 +1,6 @@
 """Decorated words: rim labels on top of the core word.
 
-The core word (:mod:`poregrammar.encode`) records the topology of the pore
+The core word (:mod:`basingrammar.encode`) records the topology of the pore
 rim.  Many pores carry more than that: atoms of another element in the sheet
 (an ether O in graphene), atoms hanging off the rim (C=O, C-H, a terminal S),
 or site types of a projected multilayer sheet (MoS2 columns).  This module

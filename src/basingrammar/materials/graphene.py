@@ -31,7 +31,7 @@ PROFILE = MaterialProfile(
 
 @lru_cache(maxsize=1)
 def load_library() -> MotifLibrary:
-    text = resources.files("poregrammar.materials").joinpath("data/graphene_motifs.json").read_text(encoding="utf-8")
+    text = resources.files("basingrammar.materials").joinpath("data/graphene_motifs.json").read_text(encoding="utf-8")
     import json
     return MotifLibrary.from_json(json.loads(text))
 

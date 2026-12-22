@@ -6,7 +6,7 @@ elements, so a rim letter records the element as well as the coordination:
 Homonuclear B-B and N-N bonds, which can form in reconstructions, are allowed
 with their own cut-offs.
 
-Use :mod:`poregrammar.learn` on relaxed hBN pores to build its motif alphabet.
+Use :mod:`basingrammar.learn` on relaxed hBN pores to build its motif alphabet.
 """
 from ..parents import honeycomb
 from ..profile import MaterialProfile

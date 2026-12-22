@@ -17,7 +17,7 @@ A directed motif reads differently in the two walking directions, so it carries
 a sign that flips when the word is mirrored.  A symmetric motif may also carry
 a sign if its *history* is directional (graphene ``S14``); such ids are listed
 in ``signed_symmetric``.  A *new* motif is one met while reading structures
-that is not in the library (see :class:`poregrammar.motif.OpenLibrary`); it is
+that is not in the library (see :class:`basingrammar.motif.OpenLibrary`); it is
 unsigned if its rewrite reads the same both ways, otherwise signed.
 
 Two words describe the same pore if they are related by rotation or by

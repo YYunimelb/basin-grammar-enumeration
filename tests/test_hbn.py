@@ -1,9 +1,9 @@
 import pytest
-from poregrammar import word as W
-from poregrammar.encode import encode
-from poregrammar.motif import MotifLibrary
-from poregrammar.materials import hbn
-from poregrammar.parents import enumerate_parents, carve
+from basingrammar import word as W
+from basingrammar.encode import encode
+from basingrammar.motif import MotifLibrary
+from basingrammar.materials import hbn
+from basingrammar.parents import enumerate_parents, carve
 
 
 def test_hbn_parents_distinguish_elements():

@@ -1,5 +1,5 @@
 {
- "format": "poregrammar-motif-library",
+ "format": "basingrammar-motif-library",
  "format_version": 1,
  "profile": "graphene",
  "signed_symmetric": [

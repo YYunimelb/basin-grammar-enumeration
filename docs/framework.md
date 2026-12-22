@@ -40,7 +40,7 @@ appearance (unsigned if its rewrite reads the same both ways round).
 
 ## Decorated rims (labels on the word)
 
-Some rims carry more than topology. `poregrammar.decorate` writes it as labels
+Some rims carry more than topology. `basingrammar.decorate` writes it as labels
 on the rim atoms of each token, on top of the core word:
 
 * **Hanging atoms** (`decorate.peel`): atoms of the profile's pendant elements

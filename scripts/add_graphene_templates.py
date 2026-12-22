@@ -10,7 +10,7 @@ Usage (research repository root on PYTHONPATH):
 """
 import sys
 import numpy as np
-from poregrammar.motif import MotifLibrary
+from basingrammar.motif import MotifLibrary
 from scripts.reconstruct_hierarchical_ds_structures import load_hierarchical_atomic_patches
 
 path = sys.argv[1]

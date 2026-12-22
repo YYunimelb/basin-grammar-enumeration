@@ -4,7 +4,7 @@ A sheet is described by a 3x3 cell (rows a, b, c; c is the out-of-plane
 direction) and Cartesian positions.  Only the first two cell vectors are
 periodic in the plane.  Everything here is element-agnostic: which atoms take
 part, and which pairs count as bonded, is decided by the caller (normally a
-:class:`poregrammar.profile.MaterialProfile`).
+:class:`basingrammar.profile.MaterialProfile`).
 """
 
 from __future__ import annotations

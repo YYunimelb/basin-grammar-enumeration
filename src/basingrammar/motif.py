@@ -13,7 +13,7 @@ becomes (``output``).  Applying motifs to a parent word therefore generates
 reconstructed words; expanding motifs back gives the parent ("root") word.
 
 A motif may also carry an atomic *template* (local coordinates of its Base
-path and of the atoms it adds), which :mod:`poregrammar.build` pastes onto a
+path and of the atoms it adds), which :mod:`basingrammar.build` pastes onto a
 rim to turn words into structures.
 
 Libraries are plain JSON (see :meth:`MotifLibrary.to_json`).
@@ -162,7 +162,7 @@ class MotifLibrary:
     # ---- JSON ---------------------------------------------------------------
     def to_json(self) -> dict:
         return {
-            "format": "poregrammar-motif-library",
+            "format": "basingrammar-motif-library",
             "format_version": 1,
             "profile": self.profile_name,
             "signed_symmetric": sorted(self.signed_symmetric),
@@ -185,8 +185,8 @@ class MotifLibrary:
 
     @classmethod
     def from_json(cls, data: dict) -> "MotifLibrary":
-        if data.get("format") != "poregrammar-motif-library":
-            raise ValueError("not a poregrammar motif library")
+        if data.get("format") != "basingrammar-motif-library":
+            raise ValueError("not a basingrammar motif library")
         tw = lambda xs: tuple(tuple(int(v) for v in t) for t in xs)  # noqa: E731
         motifs = [
             Motif(

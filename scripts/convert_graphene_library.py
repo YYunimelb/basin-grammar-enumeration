@@ -7,8 +7,8 @@ are dropped.
 Usage: python convert_graphene_library.py FROZEN.json HIERARCHICAL.json OUT.json
 """
 import json, sys
-from poregrammar.motif import Motif, MotifLibrary
-from poregrammar import word as W
+from basingrammar.motif import Motif, MotifLibrary
+from basingrammar import word as W
 
 frozen, hier, out = map(str, sys.argv[1:4])
 F = json.load(open(frozen)); H = json.load(open(hier))

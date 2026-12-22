@@ -11,7 +11,7 @@ Typical use::
     est.predict(new_words)
     est.save("model.pt"); Estimator.load("model.pt")
 
-Requires PyTorch (``pip install poregrammar[torch]``).
+Requires PyTorch (the ``torch`` extra).
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ DILATIONS = (1, 2, 4, 8, 16, 32)
 
 def _need_torch() -> None:
     if torch is None:
-        raise ImportError("the estimator needs PyTorch: pip install poregrammar[torch]")
+        raise ImportError("the estimator needs PyTorch (install the torch extra)")
 
 
 @dataclass
@@ -190,7 +190,7 @@ class Estimator:
         return self._predict_encoded([self.vocab.encode(w) for w in words])
 
     def save(self, path: str | Path) -> None:
-        torch.save({"format": "poregrammar-estimator", "version": 1, "tokens": self.vocab.tokens,
+        torch.save({"format": "basingrammar-estimator", "version": 1, "tokens": self.vocab.tokens,
                     "mean": self.mean, "std": self.std, "info": self.info,
                     "channels": self.model.embedding.embedding_dim, "state": self.model.state_dict()}, path)
 

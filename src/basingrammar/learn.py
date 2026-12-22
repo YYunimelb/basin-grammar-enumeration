@@ -8,7 +8,7 @@ rules grows with the number of structures; a flat curve means the alphabet is
 complete for that sampling and energy window.
 
 This module discovers *rules*.  Turning a set of rules into a full
-:class:`~poregrammar.motif.MotifLibrary` also needs each rule written at word
+:class:`~basingrammar.motif.MotifLibrary` also needs each rule written at word
 level (which earlier motifs its Base contains); see ``docs/``.
 """
 

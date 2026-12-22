@@ -4,13 +4,13 @@ SPEFS grows a random connected vacancy from a centre atom, then perturbs the
 second shell of rim atoms and re-inserts rim atoms at an "edge temperature",
 so that relaxation can reach reconstructed rims.  The algorithm is
 element-agnostic; it is implemented in the companion package ``nanoporekit``
-(``pip install poregrammar[spefs]``), and this module is a thin ASE-facing
+(install it separately), and this module is a thin ASE-facing
 wrapper.
 
 Example::
 
     from ase.io import read
-    from poregrammar.generate import spefs_start
+    from basingrammar.generate import spefs_start
     start = spefs_start(read("pristine_sheet.vasp"), n_remove=8, seed=1)
 """
 
@@ -28,7 +28,7 @@ def _nk():
         from nanoporekit.pore.perturb import reconstruct_edges_with_insertion
         from nanoporekit.utils.structure import structure_from_cart
     except ImportError as exc:  # pragma: no cover
-        raise ImportError("SPEFS generation needs nanoporekit: pip install poregrammar[spefs]") from exc
+        raise ImportError("SPEFS generation needs the companion package nanoporekit") from exc
     return PoreGenerationConfig, grow_pore, pick_center_atom_and_shift, reconstruct_edges_with_insertion, structure_from_cart
 
 

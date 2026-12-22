@@ -10,7 +10,7 @@
    a shared column is relaxation, not a new bond).
 3. A column bonded to one Mo only is a terminal S: it leaves the graph and is
    written as a suffix of that Mo (``2MXt``), like a hanging atom in
-   :mod:`~poregrammar.materials.decorated_graphene`.
+   :mod:`~basingrammar.materials.decorated_graphene`.
 4. The site graph is read with the graphene walk, letters and motif names
    (new rewrites are registered as ``N01`` ...).  Every rim site carries its
    label: ``1M``, ``2X2``, ``S04[0:M,1:X2,2:Xt]``.

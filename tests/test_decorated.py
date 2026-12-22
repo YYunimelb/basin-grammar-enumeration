@@ -1,13 +1,13 @@
 import numpy as np
 import pytest
 
-from poregrammar import word as W
-from poregrammar.motif import OpenLibrary
-from poregrammar.materials import graphene
+from basingrammar import word as W
+from basingrammar.motif import OpenLibrary
+from basingrammar.materials import graphene
 
 ase = pytest.importorskip("ase")
-from poregrammar.materials import decorated_graphene as DG  # noqa: E402
-from poregrammar.parents import carve, enumerate_parents, honeycomb  # noqa: E402
+from basingrammar.materials import decorated_graphene as DG  # noqa: E402
+from basingrammar.parents import carve, enumerate_parents, honeycomb  # noqa: E402
 
 
 def _pore(v=4):
@@ -90,7 +90,7 @@ def _mos2(rx=6, ry=4):
 
 
 def test_mos2_projection_reads_a_pore_and_is_flip_invariant():
-    from poregrammar.materials import mos2
+    from basingrammar.materials import mos2
     atoms = _mos2()
     centre = atoms.cell.array.sum(axis=0) / 2
     keep = [k for k, p in enumerate(atoms.positions) if np.linalg.norm(p[:2] - centre[:2]) > 3.0]

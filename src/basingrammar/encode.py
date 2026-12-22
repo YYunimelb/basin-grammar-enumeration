@@ -130,7 +130,7 @@ def _root(word: W.Word, library: MotifLibrary) -> W.Word | None:
 def encode(structure: Any, profile: MaterialProfile, library: MotifLibrary, *, graph=None) -> Encoding:
     """Read one pore structure (ASE Atoms or :class:`Sheet`) as a canonical word.
 
-    Pass an :class:`~poregrammar.motif.OpenLibrary` to register motifs that
+    Pass an :class:`~basingrammar.motif.OpenLibrary` to register motifs that
     are not in the library (``N01`` ...) instead of abstaining."""
     try:
         sheet = _as_sheet(structure)

@@ -10,7 +10,7 @@ never hard-codes a material.  A profile states:
   has this size, flanked on both sides by normal rings, is read as broken;
 * how the coordination of an unreconstructed rim atom maps to a parent letter.
 
-Graphene is the reference case (:mod:`poregrammar.materials.graphene`).
+Graphene is the reference case (:mod:`basingrammar.materials.graphene`).
 """
 
 from __future__ import annotations

@@ -1,4 +1,6 @@
-"""poregrammar: a generative grammar for reconstructed pores in 2D materials.
+"""BGE (Basin Grammar Enumeration): search low-energy pores in 2D materials.
+
+The whole search: ``basingrammar.search`` (command line: ``bge``).
 
 Core (material-independent):
   profile   - MaterialProfile: every material-specific assumption
@@ -8,7 +10,7 @@ Core (material-independent):
   motif     - motifs (rim rewrites) and motif libraries
   encode    - atomic structure -> canonical word
 
-Material cases live in ``poregrammar.materials`` (graphene is the reference).
+Material cases live in ``basingrammar.materials`` (graphene is the reference).
 """
 from .profile import MaterialProfile
 from .motif import Motif, MotifLibrary

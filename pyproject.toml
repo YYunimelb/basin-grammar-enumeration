@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "poregrammar"
+name = "basingrammar"
 version = "0.1.0.dev0"
-description = "A generative grammar for reconstructed pores in two-dimensional materials"
+description = "BGE (Basin Grammar Enumeration): a search algorithm for low-energy pore structures in two-dimensional materials"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
@@ -15,11 +15,13 @@ dependencies = ["numpy>=1.23"]
 ase = ["ase>=3.22"]
 torch = ["torch>=2.0"]
 build = ["ase>=3.22", "scipy>=1.9"]
-spefs = ["nanoporekit"]
 test = ["pytest>=7", "ase>=3.22", "scipy>=1.9"]
+
+[project.scripts]
+bge = "basingrammar.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-poregrammar = ["materials/data/*.json"]
+basingrammar = ["materials/data/*.json"]

@@ -12,7 +12,7 @@ The reading has two kinds of non-carbon atom:
 
 Motifs keep their graphene names (S01-S21, D01-D53); a rewrite outside the
 74 is registered as a new motif ``N01``, ``N02`` ... (pass an
-:class:`~poregrammar.motif.OpenLibrary` to keep the numbering across calls).
+:class:`~basingrammar.motif.OpenLibrary` to keep the numbering across calls).
 
 Not a word: ``detached_fragment``, ``decoration_off_rim`` (a hanging atom or a
 sheet O away from the pore rim), ``topology_outside_profile``.

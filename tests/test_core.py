@@ -1,10 +1,10 @@
 """Tests that need no research data: words, libraries, parents, encoding of carved pores."""
 import pytest
-from poregrammar import word as W
-from poregrammar.motif import MotifLibrary
-from poregrammar.materials import graphene as g
-from poregrammar.parents import enumerate_parents, honeycomb, carve
-from poregrammar.enumerate import enumerate_words
+from basingrammar import word as W
+from basingrammar.motif import MotifLibrary
+from basingrammar.materials import graphene as g
+from basingrammar.parents import enumerate_parents, honeycomb, carve
+from basingrammar.enumerate import enumerate_words
 
 
 def test_canonical_is_dihedral_invariant():
