@@ -204,6 +204,7 @@ reversals (reversal flips the sign of directed motifs).
 | Enumeration | reproduces the reference word counts for parent pores V1-V9; C and Python versions agree word for word |
 | SPEFS starts | same coordinates as the reference generator for the same random seeds, C and hBN sheets |
 | Screening | same number of words (239,764,394) and same lowest energy as the reference GPU run |
+| Automatic motif library | from the 74 graphene source structures: 73 motifs and the one private motif with the same ids, rules, histories and bond graphs as the hand-checked library; in the structure of D46 two reconstructions have grown into each other. Both libraries build and read back 514 of 517 low-energy words |
 | Alphabet analysis | same structures, abstentions and motifs as the hBN pilot: 4,000 relaxed pores, four potentials |
 | Estimator | reproduces the reference model's energies on 8,104 words within 0.00001 eV |
 | Fine-tuning split | same assignment as the reference for 6,037 DFT trajectories |

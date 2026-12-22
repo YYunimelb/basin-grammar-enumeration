@@ -7,9 +7,9 @@ alphabet of a material.  :func:`saturation` reports how the number of distinct
 rules grows with the number of structures; a flat curve means the alphabet is
 complete for that sampling and energy window.
 
-This module discovers *rules*.  Turning a set of rules into a full
-:class:`~basingrammar.motif.MotifLibrary` also needs each rule written at word
-level (which earlier motifs its Base contains); see ``docs/``.
+This module only lists *rules*.  :mod:`basingrammar.build_library` turns the
+same structures into a full :class:`~basingrammar.motif.MotifLibrary` that can
+enumerate and build.
 """
 
 from __future__ import annotations

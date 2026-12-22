@@ -12,6 +12,7 @@ Core (material-independent):
 
 Around the search:
   generate, sample       - SPEFS starts, relaxation with several potentials, motif alphabet
+  build_library          - relaxed structures -> motif library with histories and geometry
   estimator, screen      - sequence energy model; screening of very many words
   finetune               - MACE fine-tuning on DFT trajectories
   analysis, baselines    - aperture and free energy; standard searches to compare with
