@@ -130,7 +130,8 @@ def _path_rings(boundary: Sequence[int], rings: Sequence[int], path: Sequence[in
 def path_tokens(graph: Graph, boundary: Sequence[int], rings: Sequence[int], path: Sequence[int], profile: MaterialProfile, symbols: Sequence[str] | None = None) -> tuple[int, ...]:
     """Mixed tokens along a rim path: atom letters on normal stretches, ring
     sizes on reconstructed stretches.  An atom between two consecutive
-    reconstructed bonds is not emitted, so 5-7-7 stays one run."""
+    reconstructed bonds is not emitted, so 5-7-7 stays one run; it is emitted
+    when letters name elements (see ``letters_name_elements``)."""
     path = tuple(path)
     if not path:
         return ()
@@ -144,7 +145,7 @@ def path_tokens(graph: Graph, boundary: Sequence[int], rings: Sequence[int], pat
             tokens.append(profile.letter(len(graph[nxt]), sym(nxt)))
         else:
             tokens.append(int(ring))
-            if i + 1 == len(prings) or prings[i + 1] == normal:
+            if i + 1 == len(prings) or prings[i + 1] == normal or profile.letters_name_elements:
                 tokens.append(profile.letter(len(graph[nxt]), sym(nxt)))
     return tuple(tokens)
 
@@ -217,6 +218,15 @@ class RunRule:
         return (self.base, self.recon)
 
 
+def recon_tokens(graph: Graph, run: Sequence[int], rings: Sequence[int], profile: MaterialProfile, symbols: Sequence[str]) -> tuple[int, ...]:
+    """Recon side of a rule: end letters and ring sizes along a run, with the
+    letters of the atoms in between when letters name elements."""
+    letters = [profile.letter(len(graph[a]), symbols[a]) for a in (run if profile.letters_name_elements else (run[0], run[-1]))]
+    if not profile.letters_name_elements:
+        return (letters[0], *rings, letters[-1])
+    return (letters[0], *(t for pair in zip(rings, letters[1:]) for t in pair))
+
+
 def canonical_rule(base: Sequence[int], recon: Sequence[int]) -> tuple[tuple[tuple[int, ...], tuple[int, ...]], int]:
     forward = (tuple(base), tuple(recon))
     reverse = (forward[0][::-1], forward[1][::-1])
@@ -253,6 +263,6 @@ def extract_run(sheet: Sheet, topology: PoreTopology, edges: tuple[int, ...], pr
     if not _path_rings(parent_boundary, parent_topology.ring_sizes, path):
         raise TopologyError("parent path has no bonds")
     base = path_tokens(parent_topology.graph, parent_boundary, parent_topology.ring_sizes, path, profile, sheet.symbols)
-    recon = (profile.letter(len(graph[ends[0]]), sheet.symbols[ends[0]]), *run_rings, profile.letter(len(graph[ends[1]]), sheet.symbols[ends[1]]))
+    recon = recon_tokens(graph, run_atoms, run_rings, profile, sheet.symbols)
     (cbase, crecon), orientation = canonical_rule(base, recon)
     return RunRule(cbase, crecon, orientation, tuple(edges))

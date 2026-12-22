@@ -24,7 +24,7 @@ import numpy as np
 
 from . import word as W
 from .boundary import (PoreTopology, TopologyError, _newly_exposed_path, _path_rings, _prune_residue,
-                       canonical_rule, framework_graph, path_tokens, pore_topology, reconstructed_runs)
+                       canonical_rule, framework_graph, path_tokens, pore_topology, recon_tokens, reconstructed_runs)
 from .graph import Sheet
 from .motif import Motif, MotifLibrary
 from .profile import MaterialProfile
@@ -97,7 +97,7 @@ def _occurrence(sheet, topology: PoreTopology, edges, profile: MaterialProfile, 
         raise TopologyError("parent path has no bonds")
     sym = sheet.symbols
     base = path_tokens(before.graph, rim, before.ring_sizes, path, profile, sym)
-    recon = (profile.letter(len(graph[run[0]]), sym[run[0]]), *rings, profile.letter(len(graph[run[-1]]), sym[run[-1]]))
+    recon = recon_tokens(graph, run, rings, profile, sym)
     rule, orientation = canonical_rule(base, recon)
     if orientation < 0:
         path, run = path[::-1], run[::-1]

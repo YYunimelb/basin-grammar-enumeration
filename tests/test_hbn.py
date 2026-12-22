@@ -21,16 +21,16 @@ def test_hbn_encoder_reads_carved_parents(v):
         assert enc.word == W.canonical(tuple((0, x, 0) for x in word))
 
 
-def _pentagon(element):
+def _pentagon(element, index=1):
     """hBN motif that closes a pentagon with one added atom of ``element``."""
     from basingrammar.materials import graphene
     from basingrammar.motif import Motif
     t = graphene.load_library().by_id["S04"].template
     scaled = {k: [[1.45 / 1.42 * x for x in p] for p in t[k]] for k in ("base_xyz", "added_xyz")}
     base = (hbn.B2, hbn.N3, hbn.B3, hbn.N2)
-    recon = (hbn.B3, 5, 5, hbn.N3)
+    recon = (hbn.B3, 5, {"B": hbn.B2, "N": hbn.N2}[element], 5, hbn.N3)   # the rule names the added atom
     word = tuple((0, x, 0) for x in base)
-    return Motif("D01", W.DIRECTED, 1, base, recon, word, word[::-1], ((2, 1, 1),), ((2, 1, -1),), added_atoms=1,
+    return Motif(f"D{index:02d}", W.DIRECTED, index, base, recon, word, word[::-1], ((2, index, 1),), ((2, index, -1),), added_atoms=1,
                  template={**t, **scaled, "added_symbols": [element]})
 
 
@@ -52,6 +52,23 @@ def test_hbn_reconstructed_pore_builds_with_the_right_elements(element):
             assert {e: got.count(e) - bare.count(e) for e in "BN"} == {"B": int(element == "B"), "N": int(element == "N")}
             done += 1
     assert done >= 3
+
+
+def test_added_element_makes_a_different_motif():
+    """Closing the same pentagon with B or with N must not share a word, and
+    learning from both structures must give two motifs."""
+    pytest.importorskip("ase")
+    pytest.importorskip("scipy")
+    from basingrammar.build import build
+    from basingrammar.build_library import build_library
+    lib = MotifLibrary("hBN", [_pentagon("B", 1), _pentagon("N", 2)])
+    parent = next(p for p in enumerate_parents(hbn.LATTICE, hbn.PROFILE, 4)[4] if lib.children(tuple((0, x, 0) for x in p)))
+    words = [w for w in lib.children(tuple((0, x, 0) for x in parent))]
+    made = {w: build(w, hbn.PROFILE, lib) for w in words}
+    assert {t[1] for w in words for t in w if t[0] == W.DIRECTED} == {1, 2}
+    assert all(r.status == "built" and r.read_back == w for w, r in made.items())
+    learned = build_library([(r.atoms, 0.0, str(i)) for i, r in enumerate(made.values())], hbn.PROFILE).library
+    assert sorted(m.template["added_symbols"] for m in learned) == [["B"], ["N"]]
 
 
 def test_template_without_elements_is_refused():

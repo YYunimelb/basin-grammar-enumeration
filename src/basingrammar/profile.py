@@ -75,6 +75,13 @@ class MaterialProfile:
             return int(table[int(coordination)])
         raise ValueError(f"unsupported rim atom {symbol or ''}{coordination} for {self.name}")
 
+    @property
+    def letters_name_elements(self) -> bool:
+        """Letters depend on the element (hBN), so a rule must name the atoms
+        inside a reconstructed run too: closing a pentagon with B or with N are
+        two motifs, with different atoms and a different composition."""
+        return any(isinstance(k, tuple) for k in self.letter_by_coordination)
+
     def display_letter(self, letter: int) -> str:
         return self.letter_display.get(int(letter), str(int(letter)))
 
