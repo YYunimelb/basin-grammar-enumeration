@@ -26,6 +26,7 @@ PROFILE = MaterialProfile(
     isolated_break_ring_size=5,
     min_pore_edges=5,
     forbidden_parent_letters=(0,),
+    bond_length=1.42,
 )
 
 

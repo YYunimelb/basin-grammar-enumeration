@@ -237,15 +237,28 @@ def _parent_sheet(parent: W.Word, lattice: Lattice, profile: MaterialProfile, re
     raise BuildError("parent rim does not register on the lattice")
 
 
+def _added_symbols(motif: Motif, profile: MaterialProfile) -> list[str]:
+    """Elements of the atoms a motif puts back (template key ``added_symbols``)."""
+    n = len(motif.template["added_xyz"])
+    given = motif.template.get("added_symbols")
+    if given is None:
+        if n and len(profile.elements) > 1:
+            raise BuildError(f"template of {motif.id} must list added_symbols: {profile.name} has several elements")
+        return [profile.elements[0]] * n
+    if len(given) != n or not set(given) <= set(profile.elements):
+        raise BuildError(f"template of {motif.id} has wrong added_symbols")
+    return list(given)
+
+
 # --------------------------------------------------------------------- main
 def build(word, profile: MaterialProfile, library: MotifLibrary, lattice: Lattice | None = None, *,
           repeat: int | None = None, tidy: bool = True, check: bool = True) -> Built:
     """Build an unrelaxed periodic structure for ``word`` (text or tokens)."""
     from ase import Atoms
-    from .parents import honeycomb
+    from .parents import default_lattice
 
     target = W.parse(word) if isinstance(word, str) else W.canonical(tuple(tuple(t) for t in word))
-    lattice = lattice or honeycomb(elements=tuple(profile.elements) * (2 // len(profile.elements)))
+    lattice = lattice or default_lattice(profile)
     letters = frozenset(int(v) for v in profile.letter_by_coordination.values())
     parent = library.expand_to_root(target)
     steps = derivation(target, library)
@@ -312,7 +325,7 @@ def build(word, profile: MaterialProfile, library: MotifLibrary, lattice: Lattic
                     new_ids = list(range(len(pos), len(pos) + len(add)))
                     if len(add):
                         pos = np.vstack([pos, f(add)])
-                        sym += [profile.elements[0]] * len(add)
+                        sym += _added_symbols(motif, profile)
                     local = {i: path[i] for i in range(nb)}
                     local.update({nb + k: new_ids[k] for k in range(len(add))})
                     extra_bonds |= {tuple(sorted((local[i], local[j]))) for i, j in t["bonds"]}
@@ -347,7 +360,7 @@ def build(word, profile: MaterialProfile, library: MotifLibrary, lattice: Lattic
     dd = np.linalg.norm(p0[region][:, None] - p0[region][None], axis=2)
     ii, jj = np.nonzero(np.triu(dd < 1.1 * lattice.bond_length, 1))
     lattice_bonds = {(int(region[i]), int(region[j])) for i, j in zip(ii, jj)}
-    candidates = [("tidy", _tidy(pos, removed, moved, extra_bonds | lattice_bonds)), ("assembled", pos)] if tidy else [("assembled", pos)]
+    candidates = [("tidy", _tidy(pos, removed, moved, extra_bonds | lattice_bonds, bond_length=lattice.bond_length)), ("assembled", pos)] if tidy else [("assembled", pos)]
     res = None
     for label, p in candidates:
         atoms = make(p)
@@ -365,18 +378,20 @@ def build(word, profile: MaterialProfile, library: MotifLibrary, lattice: Lattic
     return res
 
 
-def _tidy(pos, removed, moved, template_bonds=(), *, radius=5.0, shift=2.0, min_nonbond=1.90, bond_cut=1.85):
+def _tidy(pos, removed, moved, template_bonds=(), *, bond_length=1.42, radius=5.0, shift=2.0):
     """Least-squares clean-up near the pore (xy only).
 
     The intended bond graph is the lattice bonds of the kept atoms plus every
-    bond of the pasted templates (short contacts are not taken as bonds): bonds are pulled towards 1.42 A (template bonds keep their
-    length within 1.30-1.60 A), non-bonded pairs are pushed beyond
-    ``min_nonbond``, bond angles at three-bonded atoms are pulled towards
+    bond of the pasted templates (short contacts are not taken as bonds): bonds are pulled towards ``bond_length`` (template
+    bonds keep their length within 0.92-1.09 times it), non-bonded pairs are
+    pushed beyond 1.34 times it, bond angles at three-bonded atoms are pulled towards
     120 deg (others kept within 100-150 deg), and no atom moves more than
     ``shift`` in x or y.
     """
     from scipy.optimize import least_squares
 
+    scale = bond_length / 1.42                 # the limits below were set on graphene
+    min_nonbond = 1.90 * scale
     removed = set(int(i) for i in removed)
     alive = np.asarray([i for i in range(len(pos)) if i not in removed])
     mv = np.asarray(sorted(set(moved) - removed))
@@ -393,8 +408,8 @@ def _tidy(pos, removed, moved, template_bonds=(), *, radius=5.0, shift=2.0, min_
     is_t = np.asarray([tuple(p) in tb for p in pairs.tolist()], bool) if len(pairs) else np.zeros(0, bool)
     bonded = is_t & isfree
     bl = pairs[bonded]
-    target = np.where(np.isin(bl, mv).any(1), np.clip(dist[bonded], 1.30, 1.55), 1.42)
-    nb = pairs[~is_t & (dist < 3.0) & isfree]
+    target = np.where(np.isin(bl, mv).any(1), np.clip(dist[bonded], 1.30 * scale, 1.55 * scale), bond_length)
+    nb = pairs[~is_t & (dist < 3.0 * scale) & isfree]
     neigh: dict[int, list[int]] = {}
     for i, j in pairs[is_t].tolist():
         neigh.setdefault(i, []).append(j)

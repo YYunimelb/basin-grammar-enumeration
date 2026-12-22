@@ -210,6 +210,13 @@ def honeycomb(bond_length: float = 1.42, elements: tuple[str, str] = ("C", "C"))
     )
 
 
+def default_lattice(profile: MaterialProfile) -> Lattice:
+    """The honeycomb sheet described by a profile with one or two elements."""
+    if len(profile.elements) > 2 or profile.bond_length is None:
+        raise ValueError(f"give the lattice explicitly for {profile.name}")
+    return honeycomb(profile.bond_length, tuple(profile.elements) * (2 // len(profile.elements)))
+
+
 def carve(lattice: Lattice, removed_xy, removed_symbols=None, *, repeat: int = 8, vacuum: float = 20.0):
     """Periodic sheet (ASE Atoms) of ``repeat x repeat`` cells with the sites at
     ``removed_xy`` removed, the pore placed near the cell centre."""

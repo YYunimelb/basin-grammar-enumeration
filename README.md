@@ -218,7 +218,7 @@ What each material supports today:
 | Material | Read | Enumerate | Build | Full search |
 |---|---|---|---|---|
 | Graphene | yes | yes | yes | yes |
-| hBN | yes | parent pores; motifs once an alphabet is learned | parent pores | parent pores |
+| hBN | yes | parent pores; motifs once an alphabet is learned | parent pores; motifs that have a template | parent pores |
 | Graphene + O/H | yes | - | - | - |
 | 1H-MoS2 | yes | - | - | - |
 

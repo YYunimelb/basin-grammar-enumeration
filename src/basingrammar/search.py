@@ -34,7 +34,7 @@ from .encode import encode
 from .enumerate import enumerate_words
 from .fastenum import FastEnumerator, available
 from .motif import MotifLibrary
-from .parents import Lattice, enumerate_parents, honeycomb
+from .parents import Lattice, default_lattice, enumerate_parents
 from .profile import MaterialProfile
 
 Relaxer = Callable[[Any], "tuple[Any, float]"]
@@ -101,7 +101,7 @@ def candidates(profile: MaterialProfile, library: MotifLibrary, v: int, *, latti
     top = v + 6 if max_parent_v is None else max_parent_v
     if top < v:
         raise ValueError("max_parent_v must be at least v")
-    parents = enumerate_parents(lattice or _lattice(profile), profile, top)
+    parents = enumerate_parents(lattice or default_lattice(profile), profile, top)
     wanted = {p: words for p, words in parents.items() if p >= v}
     if available():
         fast = FastEnumerator(library, sorted({int(x) for ps in wanted.values() for w in ps for x in w}), max_motifs=max_motifs)
@@ -151,7 +151,7 @@ def build_all(cands: Sequence[Candidate], profile: MaterialProfile, library: Mot
     With ``repeat=None`` the smallest cell that suits every pore is used, so
     that total energies of equal composition can be compared directly.
     """
-    lattice = lattice or _lattice(profile)
+    lattice = lattice or default_lattice(profile)
     a = float(np.linalg.norm(lattice.vectors[0]))
     cells: dict[int, int] = {}
 
@@ -245,7 +245,7 @@ def search(profile: MaterialProfile, library: MotifLibrary, v: int, *, calculato
     """
     if calculator is not None and relax is not None:
         raise ValueError("give either calculator or relax, not both")
-    lattice = lattice or _lattice(profile)
+    lattice = lattice or default_lattice(profile)
     pool = candidates(profile, library, v, lattice=lattice, max_parent_v=max_parent_v, max_motifs=max_motifs)
     chosen = rank(pool, estimator, window=window, max_words=max_words)
     common = build_all(chosen, profile, library, lattice=lattice, repeat=repeat)
@@ -280,9 +280,3 @@ def write(result: SearchResult, out: str | Path, profile: MaterialProfile) -> Pa
             w.writerow([i, show(b.word), f"{b.relative_energy:.6f}", f"{b.energy:.6f}", b.formula, len(b.starts)])
             b.atoms.write(out / "structures" / f"basin{i:04d}.vasp", format="vasp", sort=True)
     return out
-
-
-def _lattice(profile: MaterialProfile) -> Lattice:
-    if len(profile.elements) > 2:
-        raise ValueError("give the lattice explicitly for this material")
-    return honeycomb(elements=tuple(profile.elements) * (2 // len(profile.elements)))

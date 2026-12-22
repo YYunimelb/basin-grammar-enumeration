@@ -31,6 +31,7 @@ class MaterialProfile:
     min_pore_edges: int = 5
     forbidden_parent_letters: tuple[int, ...] = ()
     letter_display: Mapping[int, str] = field(default_factory=dict)
+    bond_length: float | None = None     # pristine sheet (A); sets the default honeycomb lattice
 
     def __post_init__(self) -> None:
         if not self.name.strip():
@@ -46,6 +47,8 @@ class MaterialProfile:
             and self.isolated_break_ring_size not in self.reconstructed_ring_sizes
         ):
             raise ValueError("isolated break ring must be an allowed reconstructed ring")
+        if self.bond_length is not None and self.bond_length <= 0:
+            raise ValueError("bond length must be positive")
         if self.min_pore_edges < 3:
             raise ValueError("min_pore_edges must be at least three")
         clash = {int(v) for v in self.letter_by_coordination.values()} & self.allowed_ring_sizes

@@ -8,7 +8,7 @@ with their own cut-offs.
 
 Use :mod:`basingrammar.learn` on relaxed hBN pores to build its motif alphabet.
 """
-from ..parents import honeycomb
+from ..parents import default_lattice
 from ..profile import MaterialProfile
 
 B3, B2, N3, N2 = 1, 2, 11, 12
@@ -24,6 +24,7 @@ PROFILE = MaterialProfile(
     min_pore_edges=5,
     forbidden_parent_letters=(0,),
     letter_display={B3: "1B", B2: "2B", N3: "1N", N2: "2N"},
+    bond_length=1.45,
 )
 
-LATTICE = honeycomb(bond_length=1.45, elements=("B", "N"))
+LATTICE = default_lattice(PROFILE)
