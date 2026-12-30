@@ -587,8 +587,9 @@ def run(method: str, starts: Sequence[Any], calculator, n_relax: int, *, chain: 
     return records
 
 
-def words_found(records: Iterable[Record], profile, library) -> dict:
-    """Word -> (relaxations used when it was first found, lowest energy)."""
+def words_found(records: Iterable[Record], profile, library, *, simple_rims: bool = True) -> dict:
+    """Word -> (relaxations used when it was first found, lowest energy).
+    With ``simple_rims``, rims that pass an atom twice are not counted."""
     from .encode import encode
 
     out: dict = {}
@@ -597,8 +598,9 @@ def words_found(records: Iterable[Record], profile, library) -> dict:
         used += not r.collapsed
         if not r.valid:
             continue
-        w = encode(r.atoms, profile, library).word
-        if w is not None:
+        enc = encode(r.atoms, profile, library)
+        w = enc.word
+        if w is not None and (enc.simple_rim or not simple_rims):
             first, e = out.get(w, (used, np.inf))
             out[w] = (first, min(e, r.energy))
     return out

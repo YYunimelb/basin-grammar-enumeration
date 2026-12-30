@@ -27,14 +27,21 @@
    plus ring sizes) is its **Recon**. The pair (Base, Recon), taken in
    reversal-canonical form, identifies the **motif**.
 4. Write the word. Each rim atom outside a run gives its parent letter (from
-   its coordination, and the element if the profile says so). Each run gives
+   the opening angle at that visit, and the element if the profile says so). Each run gives
    one motif token. A directed motif carries a sign for its orientation along
    the walk.
+   The opening is the angle on the pore side: on a honeycomb 120° is `1`, 240°
+   is `2` and 360° is `0`. It belongs to the visit, not to the atom: a
+   two-bonded atom in a chain is passed twice, once at 120° and once at 240°.
+   In a relaxed rim the bonds settle the letter (three bonds 120°, one bond
+   360°, two bonds passed once 240°). Only a two-bonded atom passed twice needs
+   the geometry: its wider side is 240°.
 5. Canonicalise: take the minimum over all rotations and reversals, flipping
    motif signs on reversal.
 
 The encoder abstains instead of guessing when it meets an unknown motif, a
-ring size outside the profile, or a forbidden letter. With an `OpenLibrary`
+ring size outside the profile, or a reconstruction that ends on an atom the
+parent rim passes twice. With an `OpenLibrary`
 an unknown motif is registered instead, as `N01`, `N02` ... in order of first
 appearance (unsigned if its rewrite reads the same both ways round).
 
@@ -79,9 +86,8 @@ parent word. As a result, different parents never generate the same word.
 
 ## Building structures from words
 
-1. Expand the word to its parent word. Walk the parent rim on the lattice: an
-   atom that keeps three bonds turns the walk by +60°, one that keeps two
-   bonds turns it by −60°. Remove the atoms inside the closed walk.
+1. Expand the word to its parent word. Walk the parent rim on the lattice: a
+   `1` turns the walk by +60°, a `2` by −60° and a `0` by −180°. Remove the atoms inside the closed walk.
 2. Find one derivation, parent → … → word, and replay it on the atoms. Each
    motif template is fitted rigidly onto its Base atoms, which then take the
    template positions, and the template's added atoms are inserted. A
@@ -106,7 +112,7 @@ alphabet is complete for that sampling.
 
 | Material | Lattice | Letters | Motif library |
 |---|---|---|---|
-| graphene | honeycomb, C | `1`, `2` (3 or 2 bonds) | 74 motifs |
-| hBN | honeycomb, B/N | `1B`, `2B`, `1N`, `2N` | to be learned |
+| graphene | honeycomb, C | `1`, `2`, `0` (120°, 240°, 360°) | 74 motifs |
+| hBN | honeycomb, B/N | `1B`, `2B`, `0B`, `1N`, `2N`, `0N` | to be learned |
 | graphene + O/H (`decorated_graphene`) | honeycomb, C with ether O | `1`, `2`, `o`; suffixes `O`, `H`, `O-H` | graphene 74 + new motifs registered |
 | 1H-MoS2 (`mos2`) | projected honeycomb of Mo and S columns | `1M`, `2M`, `1X2`, `2X2`, `2Xt` ... | graphene names + new motifs registered |

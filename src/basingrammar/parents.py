@@ -2,17 +2,17 @@
 
 A parent pore of size V is a connected set of V lattice sites removed from the
 pristine sheet, with no relaxation.  Its rim is read with the profile's
-coordination letters, giving a parent word.  This module enumerates all
+letters (the opening angle at each visit), giving a parent word.  This module enumerates all
 distinct parent words up to a given V for *any* lattice described by a
 :class:`Lattice`.  It needs no structure relaxation and no motif library.
 
 The search grows vacancy sets one site at a time (every connected set of size
 V+1 contains a connected set of size V), keeping one representative per
 distinct rim walk.  Sets that would leave an isolated atom or an enclosed
-island are skipped.  Shapes whose rim walk visits an atom twice (a chain of atoms bridging the
-hole) are not pores and are skipped.  Words that contain a forbidden letter (graphene: a
-one-coordinated atom, ``0``) are kept as intermediates for growth but are not
-reported as parents.
+island are skipped.  Rims that pass an atom twice are kept as intermediates for
+growth and reported only with ``simple_rims=False``.  They are the rims with a
+dangling atom (letter ``0``) or with an island hanging on a chain.  They are
+part of the grammar, but lie high in energy, so low-energy lists leave them out.
 """
 
 from __future__ import annotations
@@ -151,15 +151,30 @@ def _shape_key(removed: frozenset[int], pos: np.ndarray, sym: Sequence[str], ops
     return best
 
 
-def _letters(walk: Sequence[int], removed: frozenset[int], graph, profile: MaterialProfile, sym: Sequence[str] | None = None) -> tuple[int, ...]:
-    return tuple(profile.letter(sum(b not in removed for b in graph[a]), None if sym is None else sym[a]) for a in walk)
+def _letters(walk: Sequence[int], pos: np.ndarray, profile: MaterialProfile, sym: Sequence[str] | None = None) -> tuple[int, ...]:
+    """Letter of every visit of a rim walk, from the angle on the pore side."""
+    p = pos[list(walk)]
+    back, ahead = np.roll(p, 1, axis=0) - p, np.roll(p, -1, axis=0) - p
+    cross = ahead[:, 0] * back[:, 1] - ahead[:, 1] * back[:, 0]
+    angles = np.degrees(np.arctan2(cross, (ahead * back).sum(1))) % 360
+    out = []
+    for a, x in zip(walk, angles):
+        x = 360.0 if min(x, 360 - x) < 1 else float(x)
+        near = min(profile.openings, key=lambda o: abs(o - x))
+        if abs(near - x) > 1:
+            raise ValueError(f"{profile.name} has no letter for an opening of {x:.0f} degrees")
+        out.append(profile.letter(near, None if sym is None else sym[a]))
+    return tuple(out)
 
 
-def enumerate_parents(lattice: Lattice, profile: MaterialProfile, max_v: int, *, seed_site: int | None = None, return_shapes: bool = False):
+def enumerate_parents(lattice: Lattice, profile: MaterialProfile, max_v: int, *, seed_site: int | None = None, return_shapes: bool = False,
+                      simple_rims: bool = True):
     """All parent words (canonical letter cycles) for V = 1..max_v.
 
     With ``return_shapes=True`` each entry is ``(word, removed_xy, removed_symbols)``
     for one vacancy set giving that word (feed them to :func:`carve`).
+    ``simple_rims=False`` adds the rims that pass an atom twice, which include
+    every rim with a letter ``0``.
     """
     pos, sym, graph = lattice.patch(max_v + 3)
     ops = _point_ops(lattice)
@@ -176,7 +191,6 @@ def enumerate_parents(lattice: Lattice, profile: MaterialProfile, max_v: int, *,
     level: dict[tuple, frozenset[int]] = {}
     for site in seeds:
         level.setdefault(_shape_key(frozenset({site}), pos, sym, ops), frozenset({site}))
-    forbidden = set(profile.forbidden_parent_letters)
     out: dict[int, list[tuple[int, ...]]] = {}
     for v in range(1, max_v + 1):
         if v > 1:
@@ -191,10 +205,10 @@ def enumerate_parents(lattice: Lattice, profile: MaterialProfile, max_v: int, *,
         words: dict[tuple[int, ...], tuple] = {}
         for removed in level.values():
             walk = _rim_walk(removed, graph, pos)
-            if walk is None or len(set(walk)) != len(walk):
-                continue  # no single simple rim: isolated atom, island, or chain bridge
-            word = canonical_cycle(_letters(walk, removed, graph, profile, sym))
-            if not forbidden & set(word) and word not in words:
+            if walk is None or (simple_rims and len(set(walk)) != len(walk)):
+                continue  # isolated atom or island; or, unless asked for, an atom passed twice
+            word = canonical_cycle(_letters(walk, pos, profile, sym))
+            if word not in words:
                 words[word] = (pos[sorted(removed)], tuple(sym[i] for i in sorted(removed)))
         out[v] = [(w, *words[w]) for w in sorted(words)] if return_shapes else sorted(words)
     return out

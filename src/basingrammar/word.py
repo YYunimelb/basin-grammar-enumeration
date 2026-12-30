@@ -6,7 +6,7 @@ triple ``(kind, index, sign)``:
 =====  ==================  ============================================
 kind   meaning             example (graphene display)
 =====  ==================  ============================================
-0      parent letter       ``(0, 2, 0)`` -> ``2`` (two-coordinated rim atom)
+0      parent letter       ``(0, 2, 0)`` -> ``2`` (rim visit with a 240 degree opening)
 1      symmetric motif     ``(1, 4, 0)`` -> ``S04``
 2      directed motif      ``(2, 28, 1)`` -> ``+D28``
 3      new motif           ``(3, 1, 0)`` -> ``N01``, ``(3, 2, 1)`` -> ``+N02``

@@ -88,19 +88,20 @@ def _occurrence(sheet, topology: PoreTopology, edges, profile: MaterialProfile, 
         parent[a].remove(b)
         parent[b].remove(a)
     parent, added = _prune_residue(parent, run)
-    before = pore_topology(sheet, parent, profile)
+    before = pore_topology(sheet, parent, profile, simple_rim=True)
     rim = tuple(before.pore.atoms)
     if not {run[0], run[-1]} <= set(rim):
         raise TopologyError("run end points vanished from the parent rim")
     path = _newly_exposed_path(rim, (run[0], run[-1]), frozenset(boundary))
-    if not _path_rings(rim, before.ring_sizes, path):
+    if not _path_rings(before.ring_sizes, path):
         raise TopologyError("parent path has no bonds")
     sym = sheet.symbols
-    base = path_tokens(before.graph, rim, before.ring_sizes, path, profile, sym)
-    recon = recon_tokens(graph, run, rings, profile, sym)
+    base = path_tokens(before, path, profile)
+    recon = recon_tokens(topology, edges, profile)
     rule, orientation = canonical_rule(base, recon)
     if orientation < 0:
         path, run = path[::-1], run[::-1]
+    visits, path = path, tuple(rim[i] for i in path)
 
     # older reconstructions on the Base path
     at = {a: k for k, a in enumerate(path)}
@@ -124,7 +125,7 @@ def _occurrence(sheet, topology: PoreTopology, edges, profile: MaterialProfile, 
             parts.append(part)
             k = last + 1
         else:
-            word.append(profile.letter(len(before.graph[path[k]]), sym[path[k]]))
+            word.append(before.letter(visits[k], profile))
             k += 1
 
     atoms = [*path, *added]
@@ -142,7 +143,7 @@ def occurrences(structure, profile: MaterialProfile, *, energy: float = 0.0, sou
     """Every motif on the rim of one relaxed structure, with its history, and
     the number of reconstructed runs whose parent rim could not be recovered."""
     sheet = structure if isinstance(structure, Sheet) else Sheet.from_ase(structure)
-    topology = pore_topology(sheet, framework_graph(sheet, profile) if graph is None else graph, profile)
+    topology = pore_topology(sheet, framework_graph(sheet, profile) if graph is None else graph, profile, simple_rim=True)
     out, skipped = [], 0
     for run in reconstructed_runs(topology.ring_sizes, profile):
         try:
@@ -156,7 +157,7 @@ def occurrences(structure, profile: MaterialProfile, *, energy: float = 0.0, sou
 class LibraryReport:
     library: MotifLibrary
     structures: int = 0
-    unreadable: int = 0                  # no pore rim, or a rim atom outside the profile
+    unreadable: int = 0                  # no pore rim, one that passes an atom twice, or an atom outside the profile
     skipped_runs: int = 0                # reconstructed runs whose parent rim is unclear
     counts: Counter = None               # motif id -> structures showing it
     histories: dict = None               # motif id -> number of different histories met

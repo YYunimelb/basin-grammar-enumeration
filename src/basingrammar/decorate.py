@@ -28,7 +28,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from . import word as W
 from .boundary import TopologyError
-from .encode import ABSTAINED, ACCEPTED, _ForbiddenLetter, read_tape
+from .encode import ABSTAINED, ACCEPTED, read_tape
 from .graph import Graph, Sheet
 from .motif import MotifLibrary, UnknownMotifError
 from .profile import MaterialProfile
@@ -172,11 +172,9 @@ def read_labelled(
     ``must_be_on_rim``: atoms that make the structure unreadable unless they
     sit on the pore rim (hosts of hanging atoms, labelled sheet atoms)."""
     try:
-        _, tape, records = read_tape(sheet, profile, library, graph)
+        topology, tape, records = read_tape(sheet, profile, library, graph)
     except UnknownMotifError as exc:
         return DecoratedEncoding(ABSTAINED, reason="motif_not_in_library", detail=str(exc))
-    except _ForbiddenLetter as exc:
-        return DecoratedEncoding(ABSTAINED, reason="forbidden_parent_letter", detail=str(exc))
     except (TopologyError, ValueError, KeyError) as exc:
         return DecoratedEncoding(ABSTAINED, reason="topology_outside_profile", detail=str(exc)[:200])
     on_rim = {a for _, atoms in tape for a in atoms}
@@ -189,7 +187,7 @@ def read_labelled(
         word=canonical(rows),
         core=W.canonical([t for t, _ in tape]),
         tape=[(render(r), atoms) for r, (_, atoms) in zip(rows, tape)],
-        info={"motifs": records, "rows": rows},
+        info={"motifs": records, "rows": rows, "simple_rim": topology.simple},
     )
     return out
 

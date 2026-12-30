@@ -11,7 +11,7 @@ structures by repeated trials. BGE turns the order around. It first writes down
 ones that rank low.
 
 This works because the rim of a pore can be written as a short **cyclic word**:
-one token per rim atom (its coordination) or per reconstructed stretch (a
+one token per rim atom (the opening angle there) or per reconstructed stretch (a
 *motif*). A reconstruction is then a local rewrite of the word, and the motifs
 form a finite alphabet that can be learned from a modest set of samples.
 
@@ -80,6 +80,10 @@ Things to know:
   come from larger parents. `max_parent_v` sets the limit (default V + 6). A
   higher limit covers more words. V = 4 with the default limit gives 46,783
   words in about a second. For millions of words use `basingrammar.screen`.
+* **Rims with `0`.** `0` (a dangling atom) is a letter like the others, but
+  pores with one lie high in energy. The search therefore lists only rims that
+  pass every atom once. `simple_rims=False` (command line: `--all-rims`) adds
+  the rest: dangling atoms and islands hanging on a chain.
 * **Basins.** Each relaxed structure is read back as a word. Structures that end
   on the same word count as one basin. Energies are compared only between
   structures of equal composition.
@@ -187,7 +191,7 @@ mos2.encode(atoms).word                 # e.g. "1M 1X2 1M 2X2 ... 2M 2Xt" (Mo si
 
 | Token | Meaning |
 |---|---|
-| `1`, `2` | rim atom with three / two bonds (graphene) |
+| `1`, `2`, `0` | opening of 120 / 240 / 360 degrees at a rim atom (graphene). An atom the rim passes twice gives one letter per visit |
 | `S04` | symmetric motif 4 (reads the same both ways round) |
 | `+D28`, `-D28` | directed motif 28 and its mirror image |
 | `N01`, `+N02` | a motif not in the library, registered while reading |
@@ -206,6 +210,7 @@ reversals (reversal flips the sign of directed motifs).
 | Screening | same number of words (239,764,394) and same lowest energy as the reference GPU run |
 | Automatic motif library | from the 74 graphene source structures: 73 motifs and the one private motif with the same ids, rules, histories and bond graphs as the hand-checked library; in the structure of D46 two reconstructions have grown into each other. Both libraries build and read back 514 of 517 low-energy words |
 | Alphabet analysis | same structures, abstentions and motifs as the hBN pilot: 4,000 relaxed pores, four potentials |
+| Letters | with `0` included, every parent pore has its own word: 8,785 pores and words at V13, the known number of polyiamonds without holes (OEIS A070765); also on the kagome and biphenylene nets up to V8 |
 | Estimator | reproduces the reference model's energies on 8,104 words within 0.00001 eV |
 | Fine-tuning split | same assignment as the reference for 6,037 DFT trajectories |
 | Aperture, free energy | same values as the reference analysis for 1,417 DFT structures |
@@ -223,8 +228,8 @@ What each material supports today:
 | Graphene + O/H | yes | - | - | - |
 | 1H-MoS2 | yes | - | - | - |
 
-Shapes whose rim passes an atom twice (an island hanging on a chain of atoms)
-are not counted as pores. Words with the motif S14 read correctly only after
+Rims that pass an atom twice are read, but the search and the motif learning
+leave them out by default. Words with the motif S14 read correctly only after
 relaxation.
 
 ## Licence

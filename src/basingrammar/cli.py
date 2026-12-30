@@ -31,6 +31,7 @@ def main(argv=None) -> int:
     p.add_argument("--max-words", type=int, help="relax at most this many words")
     p.add_argument("--max-parent", type=int, help="largest parent pore (default: size + 6)")
     p.add_argument("--max-motifs", type=int, default=3)
+    p.add_argument("--all-rims", action="store_true", help="also search rims with dangling atoms (letter 0) and chains")
     p.add_argument("--repeat", type=int, help="supercell repeat (default: chosen from the pores)")
     p.add_argument("--fmax", type=float, default=0.05)
     p.add_argument("--steps", type=int, default=500)
@@ -46,7 +47,7 @@ def main(argv=None) -> int:
     result = search(graphene.PROFILE, graphene.load_library(), a.size,
                     calculator=_factory(a.calculator) if a.calculator else None, estimator=est,
                     window=a.window, max_words=a.max_words, max_parent_v=a.max_parent, max_motifs=a.max_motifs,
-                    repeat=a.repeat, fmax=a.fmax, steps=a.steps,
+                    repeat=a.repeat, simple_rims=not a.all_rims, fmax=a.fmax, steps=a.steps,
                     progress=lambda c: print(c.status, "" if c.energy is None else f"{c.energy:.4f}", flush=True))
     write(result, a.out, graphene.PROFILE)
     print(json.dumps(result.summary(), indent=2))

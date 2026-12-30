@@ -94,12 +94,12 @@ def token_info(library: MotifLibrary, letters: Sequence[int]) -> dict[W.Token, T
 
 
 def turns(profile: MaterialProfile) -> dict[int, int]:
-    """Turn of the rim walk at each parent letter on a honeycomb lattice."""
+    """Turn of the rim walk at each parent letter on a honeycomb lattice (units of 60 degrees)."""
     out = {}
-    for k, letter in profile.letter_by_coordination.items():
-        coordination = k[1] if isinstance(k, tuple) else k
-        if coordination in (2, 3):
-            out[int(letter)] = 1 if coordination == 3 else -1
+    for k, letter in profile.letter_by_opening.items():
+        opening = k[1] if isinstance(k, tuple) else k
+        if opening in (120, 240, 360):
+            out[int(letter)] = (180 - opening) // 60
     return out
 
 

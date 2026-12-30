@@ -35,16 +35,15 @@ PROFILE = MaterialProfile(
     bond_cutoffs={("C", "C"): 1.85, ("C", "O"): 1.75, ("O", "O"): 1.70, ("C", "H"): 1.3, ("H", "O"): 1.2, ("H", "H"): 1.0},
     normal_ring_size=6,
     reconstructed_ring_sizes=(3, 4, 5, 7, 8, 9, 10),
-    letter_by_coordination={3: 1, 2: 2, 1: 0},
+    letter_by_opening={120: 1, 240: 2, 360: 0},
     isolated_break_ring_size=5,
     min_pore_edges=5,
-    forbidden_parent_letters=(0,),
 )
 
 
 def open_library() -> OpenLibrary:
     """The graphene 74 plus registration of new motifs."""
-    return OpenLibrary(graphene.load_library(), parent_letters=(1, 2))
+    return OpenLibrary(graphene.load_library(), parent_letters=(0, 1, 2))
 
 
 def encode(structure, library: MotifLibrary | None = None) -> DecoratedEncoding:

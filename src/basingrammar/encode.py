@@ -31,6 +31,7 @@ class Encoding:
     candidates: tuple[W.Word, ...] = ()
     motifs: list[dict[str, Any]] = field(default_factory=list)
     detail: str | None = None
+    simple_rim: bool | None = None   # False if the rim passes an atom twice (any rim with a letter 0 does)
 
     @property
     def key(self) -> str | None:
@@ -71,10 +72,7 @@ def raw_tape(sheet: Sheet, topology: PoreTopology, profile: MaterialProfile, lib
         if pos in at_start:
             tape.append(at_start[pos])
         elif pos not in covered:
-            letter = profile.letter(len(topology.graph[atom]), sheet.symbols[atom])
-            if letter in profile.forbidden_parent_letters:
-                raise _ForbiddenLetter(letter)
-            tape.append(((W.PARENT, letter, 0), (atom,)))
+            tape.append(((W.PARENT, topology.letter(pos, profile), 0), (atom,)))
     if not tape:
         raise TopologyError("word collapsed to nothing")
     return tape, records
@@ -84,10 +82,6 @@ def raw_word(sheet: Sheet, topology: PoreTopology, profile: MaterialProfile, lib
     """The rim word in walking order (not canonicalised), plus motif records."""
     tape, records = raw_tape(sheet, topology, profile, library)
     return tuple(t for t, _ in tape), records
-
-
-class _ForbiddenLetter(ValueError):
-    pass
 
 
 def _resolve_signed_symmetric(word: W.Word, library: MotifLibrary) -> tuple[W.Word, ...]:
@@ -115,7 +109,7 @@ def read_tape(sheet: Sheet, profile: MaterialProfile, library: MotifLibrary, gra
     bad = sorted(set(topology.ring_sizes) - profile.allowed_ring_sizes)
     if bad:
         raise TopologyError(f"ring sizes outside profile: {bad}")
-    boundary_tokens(topology, profile)  # gate: every rim atom must have a mapped coordination
+    boundary_tokens(topology, profile)  # gate: every rim atom must have a letter
     tape, records = raw_tape(sheet, topology, profile, library)
     return topology, tape, records
 
@@ -139,19 +133,17 @@ def encode(structure: Any, profile: MaterialProfile, library: MotifLibrary, *, g
     except Exception as exc:  # malformed input
         return Encoding(ABSTAINED, reason="invalid_input", detail=str(exc))
     try:
-        _, tape, records = read_tape(sheet, profile, library, graph)
+        topology, tape, records = read_tape(sheet, profile, library, graph)
         raw = tuple(t for t, _ in tape)
     except UnknownMotifError as exc:
         return Encoding(ABSTAINED, reason="motif_not_in_library", detail=str(exc))
-    except _ForbiddenLetter as exc:
-        return Encoding(ABSTAINED, reason="forbidden_parent_letter", detail=str(exc))
     except (TopologyError, ValueError, KeyError) as exc:
         return Encoding(ABSTAINED, reason="topology_outside_profile", detail=str(exc))
     words = _resolve_signed_symmetric(raw, library)
     if len(words) > 1:
-        return Encoding(AMBIGUOUS, reason="motif_sign_not_observable", candidates=words, motifs=records)
+        return Encoding(AMBIGUOUS, reason="motif_sign_not_observable", candidates=words, motifs=records, simple_rim=topology.simple)
     word = words[0]
-    return Encoding(ACCEPTED, word=word, root=_root(word, library), motifs=records)
+    return Encoding(ACCEPTED, word=word, root=_root(word, library), motifs=records, simple_rim=topology.simple)
 
 
 def letter_counts(word: W.Word) -> Counter:

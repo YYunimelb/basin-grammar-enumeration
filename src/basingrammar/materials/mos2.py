@@ -44,15 +44,14 @@ PROFILE = MaterialProfile(
     bond_cutoffs={("Mo", "S"): CUT_MS, ("Mo", "Mo"): CUT_MM, ("S", "S"): CUT_SS},
     normal_ring_size=6,
     reconstructed_ring_sizes=(3, 4, 5, 7, 8, 9, 10),
-    letter_by_coordination={3: 1, 2: 2, 1: 0},
+    letter_by_opening={120: 1, 240: 2, 360: 0},
     isolated_break_ring_size=5,
     min_pore_edges=5,
-    forbidden_parent_letters=(0,),
 )
 
 
 def open_library() -> OpenLibrary:
-    return OpenLibrary(graphene.load_library(), parent_letters=(1, 2))
+    return OpenLibrary(graphene.load_library(), parent_letters=(0, 1, 2))
 
 
 def _mic(d, L):

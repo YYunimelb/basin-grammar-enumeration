@@ -88,20 +88,22 @@ class SearchResult:
 
 
 def candidates(profile: MaterialProfile, library: MotifLibrary, v: int, *, lattice: Lattice | None = None,
-               max_parent_v: int | None = None, max_motifs: int = 3) -> list[Candidate]:
+               max_parent_v: int | None = None, max_motifs: int = 3, simple_rims: bool = True) -> list[Candidate]:
     """Every word whose pore misses exactly ``v`` atoms, up to a parent size.
 
     Motifs put atoms back into the pore, so words of size ``v`` also come from
     larger parent pores.  Parents up to ``max_parent_v`` (default ``v + 6``)
     are used, so by default a word may add back at most six atoms; raise it to
     include more.  The number of words grows quickly with this limit.
+    ``simple_rims=False`` adds parents whose rim passes an atom twice (dangling
+    atoms, letter ``0``, and chains); they lie high in energy.
     """
     if v < 1:
         raise ValueError("v must be at least 1")
     top = v + 6 if max_parent_v is None else max_parent_v
     if top < v:
         raise ValueError("max_parent_v must be at least v")
-    parents = enumerate_parents(lattice or default_lattice(profile), profile, top)
+    parents = enumerate_parents(lattice or default_lattice(profile), profile, top, simple_rims=simple_rims)
     wanted = {p: words for p, words in parents.items() if p >= v}
     if available():
         fast = FastEnumerator(library, sorted({int(x) for ps in wanted.values() for w in ps for x in w}), max_motifs=max_motifs)
@@ -209,8 +211,9 @@ def relax_all(cands: Iterable[Candidate], relax: Relaxer, *, progress: Callable[
             progress(c)
 
 
-def collect(cands: Iterable[Candidate], profile: MaterialProfile, library: MotifLibrary) -> list[Basin]:
-    """Read relaxed structures back and keep the lowest energy of each word."""
+def collect(cands: Iterable[Candidate], profile: MaterialProfile, library: MotifLibrary, *, simple_rims: bool = True) -> list[Basin]:
+    """Read relaxed structures back and keep the lowest energy of each word.
+    With ``simple_rims`` a rim that passes an atom twice is not counted as a basin."""
     groups: dict[tuple[str, W.Word], list[Candidate]] = {}
     for c in cands:
         if c.status != "relaxed":
@@ -219,6 +222,9 @@ def collect(cands: Iterable[Candidate], profile: MaterialProfile, library: Motif
         c.final_word = enc.word
         if enc.word is None:
             c.detail = f"unreadable after relaxation: {enc.reason}"
+            continue
+        if simple_rims and not enc.simple_rim:
+            c.detail = "the relaxed rim passes an atom twice"
             continue
         groups.setdefault((c.atoms.get_chemical_formula(), enc.word), []).append(c)
     lowest: dict[str, float] = {}
@@ -235,18 +241,20 @@ def collect(cands: Iterable[Candidate], profile: MaterialProfile, library: Motif
 def search(profile: MaterialProfile, library: MotifLibrary, v: int, *, calculator=None, relax: Relaxer | None = None,
            estimator=None, window: float | None = None, max_words: int | None = None, lattice: Lattice | None = None,
            max_parent_v: int | None = None, max_motifs: int = 3, repeat: int | None = None,
-           fmax: float = 0.05, steps: int = 500, progress: Callable[[Candidate], None] | None = None) -> SearchResult:
+           fmax: float = 0.05, steps: int = 500, simple_rims: bool = True,
+           progress: Callable[[Candidate], None] | None = None) -> SearchResult:
     """Run the whole BGE search for pores missing ``v`` atoms.
 
     Give the energy model as an ASE ``calculator``, or as a function
     ``relax(atoms) -> (relaxed_atoms, energy)``.  With neither, the search
     stops after building and returns the structures.  Without an ``estimator``
-    every enumerated word is built and relaxed.
+    every enumerated word is built and relaxed.  ``simple_rims=False`` also
+    searches rims with dangling atoms and chains (see :func:`candidates`).
     """
     if calculator is not None and relax is not None:
         raise ValueError("give either calculator or relax, not both")
     lattice = lattice or default_lattice(profile)
-    pool = candidates(profile, library, v, lattice=lattice, max_parent_v=max_parent_v, max_motifs=max_motifs)
+    pool = candidates(profile, library, v, lattice=lattice, max_parent_v=max_parent_v, max_motifs=max_motifs, simple_rims=simple_rims)
     chosen = rank(pool, estimator, window=window, max_words=max_words)
     common = build_all(chosen, profile, library, lattice=lattice, repeat=repeat)
     if calculator is not None:
@@ -254,7 +262,7 @@ def search(profile: MaterialProfile, library: MotifLibrary, v: int, *, calculato
     basins: list[Basin] = []
     if relax is not None:
         relax_all(chosen, relax, progress=progress)
-        basins = collect(chosen, profile, library)
+        basins = collect(chosen, profile, library, simple_rims=simple_rims)
     return SearchResult(basins, chosen, len(pool), {"v": v, "supercell_repeat": common})
 
 

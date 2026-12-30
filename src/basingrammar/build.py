@@ -177,9 +177,9 @@ def _inside(points: np.ndarray, polygon: np.ndarray) -> np.ndarray:
 
 
 # --------------------------------------------------------------------- parent
-def _coordination_of_letter(profile: MaterialProfile) -> dict[int, tuple[int, str | None]]:
+def _opening_of_letter(profile: MaterialProfile) -> dict[int, tuple[int, str | None]]:
     out = {}
-    for key, letter in profile.letter_by_coordination.items():
+    for key, letter in profile.letter_by_opening.items():
         if isinstance(key, tuple):
             out[int(letter)] = (int(key[1]), key[0])
         else:
@@ -189,9 +189,9 @@ def _coordination_of_letter(profile: MaterialProfile) -> dict[int, tuple[int, st
 
 def _parent_sheet(parent: W.Word, lattice: Lattice, profile: MaterialProfile, repeat: int | None):
     """Pristine sheet with the parent pore carved; rim atom ids in walk order."""
-    info = _coordination_of_letter(profile)
+    info = _opening_of_letter(profile)
     letters = [t[1] for t in parent]
-    turns = {3: 1, 2: -1, 1: -3}
+    turns = {120: 1, 240: -1, 360: -3}
     if sum(turns[info[x][0]] for x in letters) != 6:
         raise BuildError("parent rim does not close on a honeycomb lattice")
     dirs = [(np.cos(k * np.pi / 3), np.sin(k * np.pi / 3)) for k in range(6)]
@@ -259,7 +259,7 @@ def build(word, profile: MaterialProfile, library: MotifLibrary, lattice: Lattic
 
     target = W.parse(word) if isinstance(word, str) else W.canonical(tuple(tuple(t) for t in word))
     lattice = lattice or default_lattice(profile)
-    letters = frozenset(int(v) for v in profile.letter_by_coordination.values())
+    letters = frozenset(int(v) for v in profile.letter_by_opening.values())
     parent = library.expand_to_root(target)
     steps = derivation(target, library)
 

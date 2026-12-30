@@ -33,10 +33,11 @@ class RuleObservation:
 
 
 def observe(structure: Any, profile: MaterialProfile) -> RuleObservation:
-    """All Base -> Recon rules present on one structure's pore rim."""
+    """All Base -> Recon rules on one structure's pore rim.  Rims that pass an
+    atom twice (dangling atoms, chains) are not used for learning."""
     try:
         sheet = structure if isinstance(structure, Sheet) else Sheet.from_ase(structure)
-        topo = pore_topology(sheet, framework_graph(sheet, profile), profile)
+        topo = pore_topology(sheet, framework_graph(sheet, profile), profile, simple_rim=True)
         rules = tuple(extract_run(sheet, topo, tuple(r), profile).key for r in reconstructed_runs(topo.ring_sizes, profile))
         return RuleObservation(rules)
     except (TopologyError, ValueError, KeyError) as exc:
